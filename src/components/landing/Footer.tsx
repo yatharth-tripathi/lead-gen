@@ -120,7 +120,7 @@ export function Footer() {
                 <span className="text-zinc-300 font-medium">
                   free AI prototype
                 </span>{" "}
-                and see your vision come to life in 24 hours.
+                and see your vision come to life in under 5 minutes.
               </p>
 
               {/* Newsletter */}

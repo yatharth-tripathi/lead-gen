@@ -156,9 +156,9 @@ export function Hero() {
             animate="visible"
             custom={0.1}
           >
-            Your app idea.
+            Your app idea
             <br />
-            <span className="text-zinc-500">Built overnight.</span>
+            <span className="text-zinc-500">Built in 5 minutes</span>
           </motion.h1>
 
           {/* Typewriter */}
@@ -192,8 +192,8 @@ export function Hero() {
             animate="visible"
             custom={0.25}
           >
-            We transform your concept into a clickable prototype in under 24
-            hours. No commitment. No cost. Just execution.
+            We transform your concept into a clickable prototype in under 5
+            minutes. No commitment. No cost. Just execution.
           </motion.p>
 
           {/* CTAs */}
@@ -232,7 +232,7 @@ export function Hero() {
             {[
               { value: `${count1}+`, label: "Prototypes shipped" },
               { value: `${count2}+`, label: "Happy founders" },
-              { value: "<24h", label: "Average delivery" },
+              { value: "<5min", label: "Average delivery" },
             ].map((stat) => (
               <div
                 key={stat.label}

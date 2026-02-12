@@ -33,7 +33,7 @@ const steps = [
       "You receive a personal video walkthrough plus a live link to explore the prototype yourself.",
     detail:
       "We highlight what works, what needs production engineering, and key considerations.",
-    time: "~24 hours",
+    time: "~5 minutes",
     gradient: "from-amber-500 to-orange-500",
     number: "03",
   },
@@ -176,7 +176,7 @@ export function HowItWorks() {
           </h2>
 
           <p className="text-lg text-zinc-400 max-w-2xl mx-auto leading-relaxed">
-            From idea to clickable prototype in under 24 hours.{" "}
+            From idea to clickable prototype in under 5 minutes.{" "}
             <span className="text-zinc-300">Zero risk, maximum impact.</span>
           </p>
         </motion.div>

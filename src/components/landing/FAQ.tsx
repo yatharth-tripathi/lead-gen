@@ -27,7 +27,7 @@ const faqData: FAQItem[] = [
   {
     question: "How long does it take to receive my AI prototype?",
     answer:
-      "Most prototypes are delivered within 24 hours of you submitting the request form. Complex concepts or those requiring additional research may take up to 48 hours. You'll receive a personalized video walkthrough explaining every feature, plus a live link you can explore and share with your team or investors.",
+      "Your AI prototype is generated instantly — most are ready in under 5 minutes after you submit the form. You'll get a live link to explore and share with your team or investors right away.",
     category: "prototype",
   },
   {
@@ -287,7 +287,7 @@ export function FAQ() {
                 href="#get-prototype"
                 className="text-sm text-blue-400 hover:text-blue-300 transition-colors"
               >
-                Contact us — we respond within 24 hours
+                Contact us — we respond within minutes
               </a>
             </div>
           </div>
