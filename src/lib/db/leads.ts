@@ -22,6 +22,7 @@ export interface Lead {
   budget: string | null;
   status: "new" | "prototype_sent" | "call_booked" | "proposal_sent" | "closed_won" | "closed_lost";
   prototype_url: string | null;
+  prototype_html: string | null;
   walkthrough_url: string | null;
   notes: string;
   created_at: string;
@@ -52,6 +53,7 @@ export interface UpdateLeadInput {
   budget?: string;
   status?: Lead["status"];
   prototype_url?: string;
+  prototype_html?: string;
   walkthrough_url?: string;
   notes?: string;
   metadata?: Record<string, unknown>;
@@ -190,7 +192,7 @@ export async function listLeads(
 
     // Get total count
     const countQuery = `SELECT COUNT(*) as count FROM leads ${whereClause}`;
-    const countResult = await (sql.unsafe as any)(countQuery, params);
+    const countResult = await sql.query(countQuery, params);
     const total = Number(countResult[0]?.count || 0);
 
     // Get paginated results
@@ -202,7 +204,7 @@ export async function listLeads(
     `;
     params.push(pagination.limit, pagination.offset);
 
-    const leads = await (sql.unsafe as any)(dataQuery, params);
+    const leads = await sql.query(dataQuery, params);
 
     return {
       leads: leads as Lead[],
@@ -224,7 +226,12 @@ export async function updateLead(id: string, data: UpdateLeadInput): Promise<Lea
 
     // Build SET clause dynamically
     Object.entries(data).forEach(([key, value]) => {
-      params.push(value);
+      if (key === "metadata") {
+        // JSONB columns need stringified JSON for the Neon HTTP driver
+        params.push(JSON.stringify(value));
+      } else {
+        params.push(value);
+      }
       updates.push(`${key} = $${params.length}`);
     });
 
@@ -242,7 +249,7 @@ export async function updateLead(id: string, data: UpdateLeadInput): Promise<Lea
       RETURNING *
     `;
 
-    const result = await (sql.unsafe as any)(query, params);
+    const result = await sql.query(query, params);
 
     if (result.length === 0) {
       throw new NotFoundError("Lead");
