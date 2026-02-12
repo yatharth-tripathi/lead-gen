@@ -34,7 +34,18 @@ export default function PreviewPage() {
       try {
         const res = await fetch(`/api/prototype/${params.id}`);
         if (res.ok) {
-          setData(await res.json());
+          const json = await res.json();
+          // Map snake_case API response to camelCase
+          setData({
+            id: json.data.id,
+            name: json.data.name,
+            company: json.data.company,
+            industry: json.data.industry,
+            prototypeUrl: json.data.prototype_url,
+            isExpired: json.data.is_expired,
+            expiresAt: json.data.expires_at,
+            createdAt: json.data.created_at,
+          });
         }
       } catch {
         // Handle error
@@ -49,7 +60,7 @@ export default function PreviewPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center">
-          <div className="w-12 h-12 gradient-bg rounded-xl flex items-center justify-center mx-auto mb-4 animate-pulse">
+          <div className="w-12 h-12 bg-gradient-to-br from-violet-500 to-fuchsia-500 rounded-xl flex items-center justify-center mx-auto mb-4 animate-pulse">
             <Rocket className="w-6 h-6 text-white" />
           </div>
           <p className="text-gray-500">Loading your concept preview...</p>
@@ -91,7 +102,7 @@ export default function PreviewPage() {
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <a
               href={process.env.NEXT_PUBLIC_CALENDAR_URL || "#"}
-              className="gradient-bg text-white px-6 py-3 rounded-xl font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
+              className="bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white px-6 py-3 rounded-xl font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
             >
               <Calendar className="w-5 h-5" />
               Book a Discovery Call
@@ -130,7 +141,7 @@ export default function PreviewPage() {
           <div className="flex items-start justify-between flex-wrap gap-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <div className="w-8 h-8 gradient-bg rounded-lg flex items-center justify-center">
+                <div className="w-8 h-8 bg-gradient-to-br from-violet-500 to-fuchsia-500 rounded-lg flex items-center justify-center">
                   <Rocket className="w-4 h-4 text-white" />
                 </div>
                 <span className="text-sm font-medium text-gray-500">
@@ -218,7 +229,7 @@ export default function PreviewPage() {
                     href={data.prototypeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="gradient-bg text-white px-8 py-4 rounded-xl font-semibold hover:opacity-90 transition-opacity inline-flex items-center gap-2"
+                    className="bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white px-8 py-4 rounded-xl font-semibold hover:opacity-90 transition-opacity inline-flex items-center gap-2"
                   >
                     <ExternalLink className="w-5 h-5" />
                     View Live Prototype
@@ -251,7 +262,7 @@ export default function PreviewPage() {
               </p>
               <a
                 href={process.env.NEXT_PUBLIC_CALENDAR_URL || "#"}
-                className="block w-full gradient-bg text-white text-center py-3 rounded-xl font-semibold hover:opacity-90 transition-opacity"
+                className="block w-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-center py-3 rounded-xl font-semibold hover:opacity-90 transition-opacity"
               >
                 <Calendar className="w-4 h-4 inline mr-2" />
                 Book Discovery Call
