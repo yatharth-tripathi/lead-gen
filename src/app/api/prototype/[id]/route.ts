@@ -53,6 +53,8 @@ export const GET = asyncHandler(
 
     logger.log(200);
 
+    const meta = (lead.metadata || {}) as Record<string, unknown>;
+
     const response = successResponse({
       id: lead.id,
       name: lead.name,
@@ -66,6 +68,7 @@ export const GET = asyncHandler(
       expires_at: expiresAt?.toISOString() || null,
       days_until_expiration: daysUntilExpiration,
       created_at: lead.created_at,
+      generation_status: meta.generation_status || null,
     });
 
     // Add CORS headers
@@ -73,8 +76,9 @@ export const GET = asyncHandler(
       response.headers.set(key, value);
     });
 
-    // Add cache headers (cache for 5 minutes)
-    response.headers.set("Cache-Control", "public, max-age=300, s-maxage=300");
+    // Don't cache during generation — poll needs fresh data
+    const isGenerating = meta.generation_status === "generating" || (!lead.prototype_url && lead.status === "new");
+    response.headers.set("Cache-Control", isGenerating ? "no-store" : "public, max-age=300, s-maxage=300");
 
     return response;
   }
