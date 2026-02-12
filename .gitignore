@@ -42,3 +42,10 @@ next-env.d.ts
 
 # claude
 .claude/
+
+# sentry
+.sentryclirc
+sentry.properties
+
+# monitoring
+*.log
