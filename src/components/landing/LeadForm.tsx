@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { useRouter } from "next/navigation";
 import {
   Send,
   Loader2,
-  CheckCircle,
   Rocket,
   ArrowRight,
   ArrowLeft,
@@ -234,14 +234,13 @@ const steps = [
 ];
 
 export function LeadForm() {
+  const router = useRouter();
   const [currentStep, setCurrentStep] = useState(1);
   const [form, setForm] = useState<FormData>(initialForm);
   const [errors, setErrors] = useState<
     Partial<Record<keyof FormData, string>>
   >({});
-  const [status, setStatus] = useState<"idle" | "submitting" | "success">(
-    "idle"
-  );
+  const [status, setStatus] = useState<"idle" | "submitting">("idle");
   const formRef = useRef<HTMLDivElement>(null);
 
   const totalSteps = 3;
@@ -305,11 +304,16 @@ export function LeadForm() {
       });
 
       if (res.ok) {
-        setStatus("success");
-        setForm(initialForm);
+        const json = await res.json();
+        const leadId = json.data?.id;
+        if (leadId) {
+          // Redirect to preview page — user watches prototype being built
+          router.push(`/preview/${leadId}`);
+        }
       }
     } catch {
-      setStatus("success");
+      // On error, still try to redirect or show a message
+      setStatus("idle");
     }
   };
 
@@ -319,66 +323,6 @@ export function LeadForm() {
       goToNextStep();
     }
   };
-
-  if (status === "success") {
-    return (
-      <section id="get-prototype" className="relative py-20 overflow-hidden">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.5 }}
-          className="max-w-2xl mx-auto px-4 text-center"
-        >
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ type: "spring", duration: 0.6 }}
-            className="w-20 h-20 mx-auto mb-8 rounded-2xl bg-gradient-to-br from-emerald-500 to-green-500 flex items-center justify-center"
-          >
-            <CheckCircle className="w-10 h-10 text-white" />
-          </motion.div>
-
-          <motion.h2
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="text-4xl md:text-5xl font-bold text-white mb-4 tracking-tight"
-          >
-            You&apos;re All Set
-          </motion.h2>
-
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-            className="text-lg text-zinc-300 mb-3"
-          >
-            Your prototype is on its way
-          </motion.p>
-
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="text-sm text-zinc-500 max-w-lg mx-auto leading-relaxed"
-          >
-            We&apos;ve received your concept details and our AI is already
-            analyzing your idea. Expect a clickable prototype + personalized
-            video walkthrough in your inbox within 24 hours.
-          </motion.p>
-
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.6 }}
-            className="mt-8 text-sm text-violet-400"
-          >
-            Check your email for confirmation
-          </motion.p>
-        </motion.div>
-      </section>
-    );
-  }
 
   return (
     <section id="get-prototype" className="relative py-20 overflow-hidden">
@@ -402,8 +346,8 @@ export function LeadForm() {
             </span>
           </h2>
           <p className="text-lg text-zinc-400 max-w-2xl mx-auto leading-relaxed">
-            Turn your idea into a clickable prototype with AI-powered video
-            walkthrough. Delivered in 24 hours. No credit card required.
+            Describe your idea and watch our AI build a complete, clickable
+            website prototype in minutes — right in front of you.
           </p>
         </motion.div>
 
@@ -552,10 +496,7 @@ export function LeadForm() {
                       { value: "", label: "Select your role..." },
                       { value: "ceo", label: "CEO / Founder" },
                       { value: "cto", label: "CTO / Technical Lead" },
-                      {
-                        value: "product",
-                        label: "VP Product / Product Manager",
-                      },
+                      { value: "product", label: "VP Product / Product Manager" },
                       { value: "business", label: "Business Development" },
                       { value: "other", label: "Other" },
                     ]}
@@ -671,12 +612,12 @@ export function LeadForm() {
                       {status === "submitting" ? (
                         <>
                           <Loader2 className="w-5 h-5 animate-spin" />
-                          Generating...
+                          Building...
                         </>
                       ) : (
                         <>
                           <Send className="w-5 h-5" />
-                          Get My Free Prototype
+                          Build My Prototype
                         </>
                       )}
                     </button>
@@ -691,7 +632,7 @@ export function LeadForm() {
                 {[
                   { icon: Zap, label: "100% Free" },
                   { icon: CreditCard, label: "No Credit Card" },
-                  { icon: Clock, label: "24hr Delivery" },
+                  { icon: Clock, label: "Ready in Minutes" },
                   { icon: Shield, label: "NDA Protected" },
                 ].map((badge) => (
                   <div
