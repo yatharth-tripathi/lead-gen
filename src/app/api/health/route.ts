@@ -30,11 +30,10 @@ export async function GET(req: NextRequest) {
   // Check environment variables
   const envCheck = {
     DATABASE_URL: !!process.env.DATABASE_URL,
-    N8N_WEBHOOK_URL: !!process.env.N8N_WEBHOOK_URL,
-    N8N_API_KEY: !!process.env.N8N_API_KEY,
+    ANTHROPIC_API_KEY: !!process.env.ANTHROPIC_API_KEY,
   };
 
-  const allEnvVarsPresent = Object.values(envCheck).every(Boolean);
+  const allEnvVarsPresent = envCheck.DATABASE_URL;
 
   // Overall health status
   const isHealthy = dbHealth.status === "healthy" && allEnvVarsPresent;
