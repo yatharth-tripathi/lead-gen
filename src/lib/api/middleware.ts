@@ -42,31 +42,10 @@ export function validateUuid(id: string) {
   }
 }
 
-export async function verifyWebhookSignature(req: NextRequest, body: string) {
-  const secret = process.env.WEBHOOK_SECRET;
-  if (!secret) return; // skip verification if no secret configured
-
-  const signature = req.headers.get("x-webhook-signature");
-  if (!signature) {
-    throw new ValidationError("Missing webhook signature");
-  }
-
-  const crypto = await import("crypto");
-  const hmac = crypto.createHmac("sha256", secret);
-  const expected = `sha256=${hmac.update(body).digest("hex")}`;
-
-  const sigBuffer = Buffer.from(signature);
-  const expectedBuffer = Buffer.from(expected);
-
-  if (sigBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(sigBuffer, expectedBuffer)) {
-    throw new ValidationError("Invalid webhook signature");
-  }
-}
-
 export const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Origin": process.env.NEXT_PUBLIC_APP_URL || "*",
   "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Webhook-Signature",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
   "Access-Control-Max-Age": "86400",
 };
 
