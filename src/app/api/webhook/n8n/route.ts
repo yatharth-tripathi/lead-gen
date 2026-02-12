@@ -1,78 +1,151 @@
+/**
+ * n8n Webhook API Route
+ * POST /api/webhook/n8n - Receive updates from n8n workflows
+ *
+ * This endpoint is called by n8n to update lead status, set prototype URLs, etc.
+ * Includes HMAC signature verification for security
+ */
+
 import { NextRequest, NextResponse } from "next/server";
-import { readFile, writeFile, mkdir } from "fs/promises";
-import path from "path";
+import { updateLead, addLeadActivity } from "@/lib/db/leads";
+import { webhookActionSchema } from "@/lib/validations/lead";
+import { asyncHandler, successResponse } from "@/lib/api/errors";
+import {
+  verifyWebhookSignature,
+  corsHeaders,
+  createRequestLogger,
+} from "@/lib/api/middleware";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const LEADS_FILE = path.join(DATA_DIR, "leads.json");
-
-async function getLeads() {
-  try {
-    const data = await readFile(LEADS_FILE, "utf-8");
-    return JSON.parse(data);
-  } catch {
-    return [];
-  }
+/**
+ * OPTIONS - Handle CORS preflight
+ */
+export async function OPTIONS() {
+  return NextResponse.json({}, { headers: corsHeaders });
 }
 
-async function saveLeads(leads: unknown[]) {
-  await mkdir(DATA_DIR, { recursive: true });
-  await writeFile(LEADS_FILE, JSON.stringify(leads, null, 2));
-}
+/**
+ * POST - Receive updates from n8n workflows
+ */
+export const POST = asyncHandler(async (req: NextRequest) => {
+  const logger = createRequestLogger(req);
 
-// POST — Receive updates from n8n workflows
-// Used by n8n to update lead status, set prototype URLs, etc.
-export async function POST(req: NextRequest) {
-  const authHeader = req.headers.get("authorization");
-  const expectedKey = process.env.N8N_API_KEY;
+  // Read raw body for signature verification
+  const bodyText = await req.text();
 
-  // Basic API key auth
-  if (expectedKey && authHeader !== `Bearer ${expectedKey}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  // Verify webhook signature
+  await verifyWebhookSignature(req, bodyText);
 
-  const body = await req.json();
-  const { action, leadId, data } = body;
+  // Parse body
+  const body = JSON.parse(bodyText);
 
-  if (!action || !leadId) {
-    return NextResponse.json(
-      { error: "Missing action or leadId" },
-      { status: 400 }
-    );
-  }
+  // Validate webhook payload
+  const { action, leadId, data } = webhookActionSchema.parse(body);
 
-  const leads = await getLeads();
-  const index = leads.findIndex((l: { id: string }) => l.id === leadId);
-
-  if (index === -1) {
-    return NextResponse.json({ error: "Lead not found" }, { status: 404 });
-  }
+  // Handle different webhook actions
+  let result;
 
   switch (action) {
     case "update_status":
-      leads[index].status = data.status;
+      result = await updateLead(leadId, {
+        status: data.status as
+          | "new"
+          | "prototype_sent"
+          | "call_booked"
+          | "proposal_sent"
+          | "closed_won"
+          | "closed_lost",
+      });
+
+      // Log activity
+      await addLeadActivity(
+        leadId,
+        "status_updated",
+        `Status updated to ${data.status}`,
+        { old_status: result.status, new_status: data.status, source: "n8n" }
+      );
       break;
 
     case "set_prototype_url":
-      leads[index].prototypeUrl = data.url;
-      leads[index].status = "prototype_sent";
+      result = await updateLead(leadId, {
+        prototype_url: data.url as string,
+        status: "prototype_sent",
+      });
+
+      // Log activity
+      await addLeadActivity(
+        leadId,
+        "prototype_set",
+        "Prototype URL added",
+        { url: data.url, source: "n8n" }
+      );
       break;
 
     case "set_walkthrough_url":
-      leads[index].walkthroughUrl = data.url;
+      result = await updateLead(leadId, {
+        walkthrough_url: data.url as string,
+      });
+
+      // Log activity
+      await addLeadActivity(
+        leadId,
+        "walkthrough_set",
+        "Walkthrough URL added",
+        { url: data.url, source: "n8n" }
+      );
       break;
 
     case "add_note":
-      leads[index].notes += `\n[${new Date().toISOString()}] ${data.note}`;
+      // Append note to existing notes
+      const currentLead = result || (await updateLead(leadId, {}));
+      const timestamp = new Date().toISOString();
+      const newNote = `[${timestamp}] ${data.note}`;
+      const updatedNotes = currentLead.notes
+        ? `${currentLead.notes}\n${newNote}`
+        : newNote;
+
+      result = await updateLead(leadId, {
+        notes: updatedNotes,
+      });
+
+      // Log activity
+      await addLeadActivity(
+        leadId,
+        "note_added",
+        data.note as string,
+        { source: "n8n" }
+      );
+      break;
+
+    case "update_lead":
+      // General update action - update any fields
+      result = await updateLead(leadId, data);
+
+      // Log activity
+      await addLeadActivity(
+        leadId,
+        "lead_updated",
+        "Lead updated via n8n",
+        { fields: Object.keys(data), source: "n8n" }
+      );
       break;
 
     default:
-      return NextResponse.json(
-        { error: `Unknown action: ${action}` },
-        { status: 400 }
-      );
+      throw new Error(`Unknown action: ${action}`);
   }
 
-  await saveLeads(leads);
+  logger.log(200);
 
-  return NextResponse.json({ success: true, lead: leads[index] });
-}
+  const response = successResponse({
+    message: "Webhook processed successfully",
+    action,
+    leadId,
+    lead: result,
+  });
+
+  // Add CORS headers
+  Object.entries(corsHeaders).forEach(([key, value]) => {
+    response.headers.set(key, value);
+  });
+
+  return response;
+});
