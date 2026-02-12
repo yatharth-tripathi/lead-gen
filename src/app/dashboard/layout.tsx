@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSession, signOut } from "next-auth/react";
 import {
   LayoutDashboard,
   Users,
@@ -12,6 +13,7 @@ import {
   ChevronLeft,
   ChevronRight,
   LogOut,
+  Loader2,
 } from "lucide-react";
 
 const navItems = [
@@ -28,6 +30,28 @@ export default function DashboardLayout({
 }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
+  const { data: session, status } = useSession();
+
+  // Show loading while checking auth
+  if (status === "loading") {
+    return (
+      <div className="flex h-screen items-center justify-center bg-white">
+        <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
+      </div>
+    );
+  }
+
+  // Redirect to signin if not authenticated
+  if (status === "unauthenticated") {
+    if (typeof window !== "undefined") {
+      window.location.href = `/auth/signin?callbackUrl=${encodeURIComponent(pathname)}`;
+    }
+    return (
+      <div className="flex h-screen items-center justify-center bg-white">
+        <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen overflow-hidden bg-white">
@@ -83,6 +107,14 @@ export default function DashboardLayout({
 
         {/* Bottom section */}
         <div className="px-3 py-4 border-t border-white/10 space-y-1">
+          {/* User info */}
+          {!collapsed && session?.user && (
+            <div className="px-3 py-2 mb-2">
+              <p className="text-xs text-slate-400 truncate">
+                {session.user.email}
+              </p>
+            </div>
+          )}
           <button
             onClick={() => setCollapsed(!collapsed)}
             className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:bg-white/5 hover:text-white transition-all duration-200"
@@ -96,13 +128,13 @@ export default function DashboardLayout({
               </>
             )}
           </button>
-          <Link
-            href="/"
+          <button
+            onClick={() => signOut({ callbackUrl: "/" })}
             className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:bg-white/5 hover:text-white transition-all duration-200"
           >
             <LogOut className="w-5 h-5 flex-shrink-0" />
-            {!collapsed && <span>Back to Site</span>}
-          </Link>
+            {!collapsed && <span>Sign Out</span>}
+          </button>
         </div>
       </aside>
 
