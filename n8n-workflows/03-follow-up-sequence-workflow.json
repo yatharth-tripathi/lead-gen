@@ -1,0 +1,540 @@
+{
+  "name": "ProtoLaunch - 03 Follow-Up Sequence",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 12
+            }
+          ]
+        }
+      },
+      "id": "c1b2c3d4-0003-4000-8000-000000000001",
+      "name": "Schedule - Every 12 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "operation": "readAll",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Leads"
+        },
+        "options": {
+          "range": "A:Q"
+        }
+      },
+      "id": "c1b2c3d4-0003-4000-8000-000000000002",
+      "name": "Google Sheets - Get All Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [480, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "ProtoLaunch Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-status-prototype-sent",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "prototype_sent",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "cond-no-call-booked",
+              "leftValue": "={{ $json.call_booked }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "c1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Filter - Prototype Sent, No Call",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Calculate days since prototype was sent\nconst items = $input.all();\nconst results = [];\n\nfor (const item of items) {\n  const prototypeSentAt = new Date(item.json.prototype_sent_at);\n  const now = new Date();\n  const daysSinceSent = Math.floor((now - prototypeSentAt) / (1000 * 60 * 60 * 24));\n  const followUpCount = parseInt(item.json.follow_up_count || '0');\n\n  let action = null;\n\n  // Day 2: First follow-up (if no follow-up sent yet)\n  if (daysSinceSent >= 2 && followUpCount === 0) {\n    action = 'day_2_followup';\n  }\n  // Day 5: Second follow-up with value-add\n  else if (daysSinceSent >= 5 && followUpCount === 1) {\n    action = 'day_5_value_add';\n  }\n  // Day 7: Final urgency email\n  else if (daysSinceSent >= 7 && followUpCount === 2) {\n    action = 'day_7_final';\n  }\n\n  if (action) {\n    results.push({\n      json: {\n        ...item.json,\n        days_since_sent: daysSinceSent,\n        follow_up_action: action,\n        current_follow_up_count: followUpCount\n      }\n    });\n  }\n}\n\nreturn results;"
+      },
+      "id": "c1b2c3d4-0003-4000-8000-000000000004",
+      "name": "Code - Determine Follow-Up Stage",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 300]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.follow_up_action }}",
+                    "rightValue": "day_2_followup",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Day 2"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.follow_up_action }}",
+                    "rightValue": "day_5_value_add",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Day 5"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.follow_up_action }}",
+                    "rightValue": "day_7_final",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Day 7"
+            }
+          ]
+        }
+      },
+      "id": "c1b2c3d4-0003-4000-8000-000000000005",
+      "name": "Switch - Follow-Up Stage",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [1200, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "hello@protolaunch.com",
+        "toEmail": "={{ $json.email }}",
+        "subject": "Quick question about your prototype, {{ $json.name }}",
+        "emailType": "html",
+        "html": "<!DOCTYPE html>\n<html>\n<head>\n  <style>\n    body { font-family: 'Inter', -apple-system, sans-serif; color: #1a1a2e; line-height: 1.7; margin: 0; padding: 0; background-color: #f8f9fa; }\n    .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }\n    .content { padding: 40px 30px; }\n    .prototype-btn { display: inline-block; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white !important; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: 600; font-size: 16px; margin: 16px 0; }\n    .call-btn { display: inline-block; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white !important; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: 600; font-size: 16px; margin: 16px 0; }\n    .footer { background: #f8f9fa; padding: 20px 30px; text-align: center; font-size: 12px; color: #9ca3af; }\n  </style>\n</head>\n<body>\n  <div class=\"container\">\n    <div class=\"content\">\n      <p>Hi {{ $json.name }},</p>\n      <p>I wanted to check in -- have you had a chance to look at the prototype we built for you?</p>\n      <p>In case the link got buried, here it is again:</p>\n      <p style=\"text-align: center;\"><a href=\"{{ $json.prototype_url }}\" class=\"prototype-btn\">View Your Prototype</a></p>\n      <p>We put a lot of thought into the user experience and would love to hear your initial reactions. Even quick thoughts like \"I love this part\" or \"this isn't quite what I had in mind\" are incredibly helpful.</p>\n      <p>If you'd prefer to discuss it live, I'm happy to walk you through the design decisions on a quick 15-minute call:</p>\n      <p style=\"text-align: center;\"><a href=\"https://cal.com/protolaunch/strategy-call?lead={{ $json.lead_id }}\" class=\"call-btn\">Book a Quick Chat</a></p>\n      <p>No pressure at all -- just want to make sure you saw it!</p>\n      <p>Best,<br><strong>The ProtoLaunch Team</strong></p>\n    </div>\n    <div class=\"footer\">\n      <p>ProtoLaunch | <a href=\"https://protolaunch.com/unsubscribe?id={{ $json.lead_id }}\" style=\"color: #9ca3af;\">Unsubscribe</a></p>\n    </div>\n  </div>\n</body>\n</html>",
+        "options": {
+          "replyTo": "team@protolaunch.com"
+        }
+      },
+      "id": "c1b2c3d4-0003-4000-8000-000000000006",
+      "name": "Email - Day 2 Follow-Up",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1480, 120],
+      "credentials": {
+        "smtp": {
+          "id": "SMTP_CREDENTIAL_ID",
+          "name": "ProtoLaunch SendGrid SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "hello@protolaunch.com",
+        "toEmail": "={{ $json.email }}",
+        "subject": "Thought you'd find this interesting, {{ $json.name }}",
+        "emailType": "html",
+        "html": "<!DOCTYPE html>\n<html>\n<head>\n  <style>\n    body { font-family: 'Inter', -apple-system, sans-serif; color: #1a1a2e; line-height: 1.7; margin: 0; padding: 0; background-color: #f8f9fa; }\n    .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }\n    .content { padding: 40px 30px; }\n    .insight-card { background: linear-gradient(135deg, #eff6ff, #eef2ff); border-left: 4px solid #667eea; padding: 20px; border-radius: 0 8px 8px 0; margin: 20px 0; }\n    .insight-card h4 { margin: 0 0 8px; color: #4338ca; }\n    .prototype-btn { display: inline-block; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white !important; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: 600; font-size: 16px; margin: 16px 0; }\n    .call-btn { display: inline-block; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white !important; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: 600; font-size: 16px; margin: 16px 0; }\n    .footer { background: #f8f9fa; padding: 20px 30px; text-align: center; font-size: 12px; color: #9ca3af; }\n  </style>\n</head>\n<body>\n  <div class=\"container\">\n    <div class=\"content\">\n      <p>Hi {{ $json.name }},</p>\n      <p>I've been thinking more about your idea and wanted to share a few insights from similar projects we've worked on:</p>\n      \n      <div class=\"insight-card\">\n        <h4>Industry Insight</h4>\n        <p>Companies in your space that launch with a focused MVP (3-5 core features) see <strong>3x faster user adoption</strong> compared to those who try to build everything at once. The prototype we built for you follows this exact approach.</p>\n      </div>\n\n      <div class=\"insight-card\">\n        <h4>Timing Matters</h4>\n        <p>Based on current market trends, products like yours are seeing strong traction. Early movers in this space have been able to capture market share before larger competitors respond. Speed to market is your biggest advantage right now.</p>\n      </div>\n\n      <div class=\"insight-card\">\n        <h4>What Successful Founders Do</h4>\n        <p>The founders who move fastest from idea to launched product typically follow this path: prototype validation, user feedback collection, then targeted MVP development. You've already got step one done.</p>\n      </div>\n\n      <p>Your prototype is still live and waiting for you:</p>\n      <p style=\"text-align: center;\"><a href=\"{{ $json.prototype_url }}\" class=\"prototype-btn\">Review Your Prototype</a></p>\n      \n      <p>I'd love to share more specific insights tailored to your market on a call. We could also discuss the fastest path from prototype to a launched MVP.</p>\n      <p style=\"text-align: center;\"><a href=\"https://cal.com/protolaunch/strategy-call?lead={{ $json.lead_id }}\" class=\"call-btn\">Let's Talk Strategy</a></p>\n      \n      <p>Cheers,<br><strong>The ProtoLaunch Team</strong></p>\n    </div>\n    <div class=\"footer\">\n      <p>ProtoLaunch | <a href=\"https://protolaunch.com/unsubscribe?id={{ $json.lead_id }}\" style=\"color: #9ca3af;\">Unsubscribe</a></p>\n    </div>\n  </div>\n</body>\n</html>",
+        "options": {
+          "replyTo": "team@protolaunch.com"
+        }
+      },
+      "id": "c1b2c3d4-0003-4000-8000-000000000007",
+      "name": "Email - Day 5 Value Add",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1480, 320],
+      "credentials": {
+        "smtp": {
+          "id": "SMTP_CREDENTIAL_ID",
+          "name": "ProtoLaunch SendGrid SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "hello@protolaunch.com",
+        "toEmail": "={{ $json.email }}",
+        "subject": "Your prototype link expires tomorrow, {{ $json.name }}",
+        "emailType": "html",
+        "html": "<!DOCTYPE html>\n<html>\n<head>\n  <style>\n    body { font-family: 'Inter', -apple-system, sans-serif; color: #1a1a2e; line-height: 1.7; margin: 0; padding: 0; background-color: #f8f9fa; }\n    .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }\n    .urgency-header { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); padding: 30px; text-align: center; }\n    .urgency-header h2 { color: white; margin: 0; font-size: 22px; }\n    .content { padding: 40px 30px; }\n    .countdown-box { background: #fef3c7; border: 2px solid #f59e0b; border-radius: 12px; padding: 24px; text-align: center; margin: 20px 0; }\n    .countdown-box h3 { color: #92400e; margin: 0 0 8px; font-size: 20px; }\n    .countdown-box p { color: #78350f; margin: 4px 0; }\n    .prototype-btn { display: inline-block; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: white !important; text-decoration: none; padding: 16px 40px; border-radius: 8px; font-weight: 700; font-size: 18px; margin: 16px 0; }\n    .call-btn { display: inline-block; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white !important; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: 600; font-size: 16px; margin: 16px 0; }\n    .footer { background: #f8f9fa; padding: 20px 30px; text-align: center; font-size: 12px; color: #9ca3af; }\n  </style>\n</head>\n<body>\n  <div class=\"container\">\n    <div class=\"urgency-header\">\n      <h2>Your Prototype Link Expires Tomorrow</h2>\n    </div>\n    <div class=\"content\">\n      <p>Hi {{ $json.name }},</p>\n      <p>Just a heads up -- your custom prototype link will expire tomorrow. After that, the live demo will be taken down.</p>\n      \n      <div class=\"countdown-box\">\n        <h3>Last Chance to View</h3>\n        <p>Your personalized prototype will be removed in ~24 hours</p>\n        <p><strong>We invested real development time building this for you</strong></p>\n      </div>\n\n      <p style=\"text-align: center;\"><a href=\"{{ $json.prototype_url }}\" class=\"prototype-btn\">View Prototype Before It Expires</a></p>\n\n      <p>I completely understand if the timing isn't right -- that happens! But I didn't want you to miss seeing what we built. Even if you're not ready to move forward right now, checking out the prototype might spark some new ideas.</p>\n\n      <p><strong>If you'd like to keep the prototype active</strong> and discuss next steps, just book a quick call and we'll extend the link:</p>\n      <p style=\"text-align: center;\"><a href=\"https://cal.com/protolaunch/strategy-call?lead={{ $json.lead_id }}&utm_content=final\" class=\"call-btn\">Book a Call & Keep Your Prototype</a></p>\n\n      <p>Either way, it was a pleasure working on your idea. If the timing is better in the future, don't hesitate to reach out.</p>\n      <p>All the best,<br><strong>The ProtoLaunch Team</strong></p>\n    </div>\n    <div class=\"footer\">\n      <p>ProtoLaunch | <a href=\"https://protolaunch.com/unsubscribe?id={{ $json.lead_id }}\" style=\"color: #9ca3af;\">Unsubscribe</a></p>\n    </div>\n  </div>\n</body>\n</html>",
+        "options": {
+          "replyTo": "team@protolaunch.com"
+        }
+      },
+      "id": "c1b2c3d4-0003-4000-8000-000000000008",
+      "name": "Email - Day 7 Final Notice",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1480, 520],
+      "credentials": {
+        "smtp": {
+          "id": "SMTP_CREDENTIAL_ID",
+          "name": "ProtoLaunch SendGrid SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $json.lead_id }}",
+            "follow_up_count": "={{ parseInt($json.current_follow_up_count) + 1 }}",
+            "last_follow_up_at": "={{ new Date().toISOString() }}",
+            "last_follow_up_type": "={{ $json.follow_up_action }}"
+          }
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "id": "c1b2c3d4-0003-4000-8000-000000000009",
+      "name": "Google Sheets - Update Follow-Up Count (Day 2)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1740, 120],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "ProtoLaunch Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $json.lead_id }}",
+            "follow_up_count": "={{ parseInt($json.current_follow_up_count) + 1 }}",
+            "last_follow_up_at": "={{ new Date().toISOString() }}",
+            "last_follow_up_type": "={{ $json.follow_up_action }}"
+          }
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "id": "c1b2c3d4-0003-4000-8000-000000000010",
+      "name": "Google Sheets - Update Follow-Up Count (Day 5)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1740, 320],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "ProtoLaunch Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $json.lead_id }}",
+            "follow_up_count": "={{ parseInt($json.current_follow_up_count) + 1 }}",
+            "status": "follow_up_exhausted",
+            "last_follow_up_at": "={{ new Date().toISOString() }}",
+            "last_follow_up_type": "={{ $json.follow_up_action }}"
+          }
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "id": "c1b2c3d4-0003-4000-8000-000000000011",
+      "name": "Google Sheets - Update Follow-Up Count (Day 7)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1740, 520],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "ProtoLaunch Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "channel": "#follow-ups",
+        "text": "Follow-up sequence update:\n- *Day 2 emails sent:* {{ $('Email - Day 2 Follow-Up').all().length || 0 }}\n- *Day 5 emails sent:* {{ $('Email - Day 5 Value Add').all().length || 0 }}\n- *Day 7 final notices sent:* {{ $('Email - Day 7 Final Notice').all().length || 0 }}\n\nTimestamp: {{ new Date().toISOString() }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": true
+        }
+      },
+      "id": "c1b2c3d4-0003-4000-8000-000000000012",
+      "name": "Slack - Follow-Up Summary",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [2000, 300],
+      "credentials": {
+        "slackApi": {
+          "id": "SLACK_CREDENTIAL_ID",
+          "name": "ProtoLaunch Slack"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule - Every 12 Hours": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Get All Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Get All Leads": {
+      "main": [
+        [
+          {
+            "node": "Filter - Prototype Sent, No Call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter - Prototype Sent, No Call": {
+      "main": [
+        [
+          {
+            "node": "Code - Determine Follow-Up Stage",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Code - Determine Follow-Up Stage": {
+      "main": [
+        [
+          {
+            "node": "Switch - Follow-Up Stage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch - Follow-Up Stage": {
+      "main": [
+        [
+          {
+            "node": "Email - Day 2 Follow-Up",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email - Day 5 Value Add",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email - Day 7 Final Notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email - Day 2 Follow-Up": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Update Follow-Up Count (Day 2)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email - Day 5 Value Add": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Update Follow-Up Count (Day 5)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email - Day 7 Final Notice": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Update Follow-Up Count (Day 7)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Update Follow-Up Count (Day 2)": {
+      "main": [
+        [
+          {
+            "node": "Slack - Follow-Up Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Update Follow-Up Count (Day 5)": {
+      "main": [
+        [
+          {
+            "node": "Slack - Follow-Up Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Update Follow-Up Count (Day 7)": {
+      "main": [
+        [
+          {
+            "node": "Slack - Follow-Up Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "id": "tag-protolaunch",
+      "name": "ProtoLaunch"
+    },
+    {
+      "id": "tag-follow-up",
+      "name": "Follow-Up Sequence"
+    }
+  ],
+  "triggerCount": 1,
+  "updatedAt": "2026-02-12T00:00:00.000Z",
+  "versionId": "v1.0.0"
+}

@@ -1,0 +1,500 @@
+{
+  "name": "ProtoLaunch - 01 Lead Intake",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-intake",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": false
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Webhook - Lead Form",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "lead-intake-webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-email-exists",
+              "leftValue": "={{ $json.body.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            },
+            {
+              "id": "cond-email-valid",
+              "leftValue": "={{ $json.body.email }}",
+              "rightValue": "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            },
+            {
+              "id": "cond-name-exists",
+              "leftValue": "={{ $json.body.name }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            },
+            {
+              "id": "cond-idea-exists",
+              "leftValue": "={{ $json.body.idea }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000002",
+      "name": "Validate Lead Data",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: false, error: 'Validation failed. Please provide a valid email, name, and idea description.' }) }}",
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000003",
+      "name": "Respond - Validation Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [720, 480]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "lead_id",
+              "value": "={{ 'PL-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).substring(2, 6).toUpperCase() }}"
+            },
+            {
+              "name": "name",
+              "value": "={{ $json.body.name }}"
+            },
+            {
+              "name": "email",
+              "value": "={{ $json.body.email }}"
+            },
+            {
+              "name": "company",
+              "value": "={{ $json.body.company || 'Not provided' }}"
+            },
+            {
+              "name": "website",
+              "value": "={{ $json.body.website || '' }}"
+            },
+            {
+              "name": "idea",
+              "value": "={{ $json.body.idea }}"
+            },
+            {
+              "name": "budget",
+              "value": "={{ $json.body.budget || 'Not specified' }}"
+            },
+            {
+              "name": "timeline",
+              "value": "={{ $json.body.timeline || 'Not specified' }}"
+            },
+            {
+              "name": "source",
+              "value": "={{ $json.body.source || 'website' }}"
+            },
+            {
+              "name": "status",
+              "value": "new"
+            },
+            {
+              "name": "created_at",
+              "value": "={{ new Date().toISOString() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000004",
+      "name": "Set Lead Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [720, 200]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://' + ($json.website ? $json.website.replace(/^https?:\\/\\//, '') : $json.company.toLowerCase().replace(/\\s+/g, '') + '.com') }}",
+        "options": {
+          "timeout": 5000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": true,
+              "maxRedirects": 3
+            }
+          }
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (compatible; ProtoLaunch/1.0)"
+            }
+          ]
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000005",
+      "name": "HTTP - Check Company Website",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [960, 200],
+      "onError": "continueRegularOutput",
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "website_status",
+              "value": "={{ $json.statusCode === 200 ? 'active' : 'unreachable' }}"
+            },
+            {
+              "name": "website_title",
+              "value": "={{ $json.statusCode === 200 ? ($json.data ? $json.data.match(/<title>(.*?)<\\/title>/i)?.[1] || 'No title found' : 'No data') : 'N/A' }}"
+            }
+          ]
+        },
+        "options": {
+          "dotNotation": true
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000006",
+      "name": "Enrich - Parse Website Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1200, 200]
+    },
+    {
+      "parameters": {
+        "channel": "#new-leads",
+        "text": "",
+        "blocksUi": {
+          "blocksValues": [
+            {
+              "type": "header",
+              "text": {
+                "type": "plain_text",
+                "text": "New Lead Received"
+              }
+            },
+            {
+              "type": "section",
+              "text": {
+                "type": "mrkdwn",
+                "text": "*Lead ID:* {{ $('Set Lead Fields').item.json.lead_id }}\n*Name:* {{ $('Set Lead Fields').item.json.name }}\n*Email:* {{ $('Set Lead Fields').item.json.email }}\n*Company:* {{ $('Set Lead Fields').item.json.company }}"
+              }
+            },
+            {
+              "type": "section",
+              "text": {
+                "type": "mrkdwn",
+                "text": "*Idea:*\n{{ $('Set Lead Fields').item.json.idea }}"
+              }
+            },
+            {
+              "type": "section",
+              "fields": [
+                {
+                  "type": "mrkdwn",
+                  "text": "*Budget:* {{ $('Set Lead Fields').item.json.budget }}"
+                },
+                {
+                  "type": "mrkdwn",
+                  "text": "*Timeline:* {{ $('Set Lead Fields').item.json.timeline }}"
+                },
+                {
+                  "type": "mrkdwn",
+                  "text": "*Website Status:* {{ $json.website_status }}"
+                },
+                {
+                  "type": "mrkdwn",
+                  "text": "*Source:* {{ $('Set Lead Fields').item.json.source }}"
+                }
+              ]
+            },
+            {
+              "type": "actions",
+              "elements": [
+                {
+                  "type": "button",
+                  "text": {
+                    "type": "plain_text",
+                    "text": "Approve for Prototype"
+                  },
+                  "style": "primary",
+                  "action_id": "approve_prototype",
+                  "value": "{{ $('Set Lead Fields').item.json.lead_id }}"
+                },
+                {
+                  "type": "button",
+                  "text": {
+                    "type": "plain_text",
+                    "text": "View Details"
+                  },
+                  "url": "https://your-crm.protolaunch.com/leads/{{ $('Set Lead Fields').item.json.lead_id }}"
+                }
+              ]
+            }
+          ]
+        },
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000007",
+      "name": "Slack - Notify New Lead",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1440, 100],
+      "credentials": {
+        "slackApi": {
+          "id": "SLACK_CREDENTIAL_ID",
+          "name": "ProtoLaunch Slack"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "hello@protolaunch.com",
+        "toEmail": "={{ $('Set Lead Fields').item.json.email }}",
+        "subject": "We received your idea, {{ $('Set Lead Fields').item.json.name }}! Here's what happens next",
+        "emailType": "html",
+        "html": "<!DOCTYPE html>\n<html>\n<head>\n  <style>\n    body { font-family: 'Inter', -apple-system, sans-serif; color: #1a1a2e; line-height: 1.6; margin: 0; padding: 0; background-color: #f8f9fa; }\n    .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }\n    .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 40px 30px; text-align: center; }\n    .header h1 { color: #ffffff; font-size: 28px; margin: 0; font-weight: 700; }\n    .header p { color: rgba(255,255,255,0.9); margin: 8px 0 0; font-size: 16px; }\n    .content { padding: 40px 30px; }\n    .timeline { margin: 24px 0; }\n    .timeline-item { display: flex; margin-bottom: 16px; align-items: flex-start; }\n    .timeline-dot { width: 32px; height: 32px; background: #667eea; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 14px; flex-shrink: 0; margin-right: 16px; text-align: center; line-height: 32px; }\n    .timeline-text { font-size: 15px; }\n    .timeline-text strong { display: block; margin-bottom: 2px; }\n    .cta-button { display: inline-block; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: 600; font-size: 16px; margin: 20px 0; }\n    .footer { background: #f8f9fa; padding: 24px 30px; text-align: center; font-size: 13px; color: #6b7280; }\n  </style>\n</head>\n<body>\n  <div class=\"container\">\n    <div class=\"header\">\n      <h1>ProtoLaunch</h1>\n      <p>Your idea is in good hands</p>\n    </div>\n    <div class=\"content\">\n      <p>Hi {{ $('Set Lead Fields').item.json.name }},</p>\n      <p>Thanks for sharing your idea with us! We're genuinely excited about what you're building. Our team is already reviewing your submission.</p>\n      <p><strong>Here's what happens next:</strong></p>\n      <div class=\"timeline\">\n        <div class=\"timeline-item\">\n          <div class=\"timeline-dot\">1</div>\n          <div class=\"timeline-text\"><strong>Review (Today)</strong>Our team reviews your idea and assesses feasibility</div>\n        </div>\n        <div class=\"timeline-item\">\n          <div class=\"timeline-dot\">2</div>\n          <div class=\"timeline-text\"><strong>Prototype Build (24-48 hours)</strong>We build a working 3-4 screen prototype of your concept</div>\n        </div>\n        <div class=\"timeline-item\">\n          <div class=\"timeline-dot\">3</div>\n          <div class=\"timeline-text\"><strong>Delivery</strong>You receive a live link to your prototype + a walkthrough video</div>\n        </div>\n        <div class=\"timeline-item\">\n          <div class=\"timeline-dot\">4</div>\n          <div class=\"timeline-text\"><strong>Strategy Call</strong>We discuss the prototype, your vision, and the path to a full MVP</div>\n        </div>\n      </div>\n      <p>Your reference ID is: <strong>{{ $('Set Lead Fields').item.json.lead_id }}</strong></p>\n      <p>In the meantime, feel free to reply to this email if you have any additional details to share about your vision.</p>\n      <p style=\"text-align: center;\"><a href=\"https://protolaunch.com/status/{{ $('Set Lead Fields').item.json.lead_id }}\" class=\"cta-button\">Track Your Prototype Status</a></p>\n      <p>Best,<br><strong>The ProtoLaunch Team</strong></p>\n    </div>\n    <div class=\"footer\">\n      <p>ProtoLaunch - From Idea to Prototype in 48 Hours</p>\n      <p>You're receiving this because you submitted an idea at protolaunch.com</p>\n    </div>\n  </div>\n</body>\n</html>",
+        "options": {
+          "replyTo": "team@protolaunch.com"
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000008",
+      "name": "Email - Confirmation to Prospect",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1440, 300],
+      "credentials": {
+        "smtp": {
+          "id": "SMTP_CREDENTIAL_ID",
+          "name": "ProtoLaunch SendGrid SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $('Set Lead Fields').item.json.lead_id }}",
+            "name": "={{ $('Set Lead Fields').item.json.name }}",
+            "email": "={{ $('Set Lead Fields').item.json.email }}",
+            "company": "={{ $('Set Lead Fields').item.json.company }}",
+            "website": "={{ $('Set Lead Fields').item.json.website }}",
+            "idea": "={{ $('Set Lead Fields').item.json.idea }}",
+            "budget": "={{ $('Set Lead Fields').item.json.budget }}",
+            "timeline": "={{ $('Set Lead Fields').item.json.timeline }}",
+            "source": "={{ $('Set Lead Fields').item.json.source }}",
+            "status": "={{ $('Set Lead Fields').item.json.status }}",
+            "website_status": "={{ $json.website_status }}",
+            "website_title": "={{ $json.website_title }}",
+            "created_at": "={{ $('Set Lead Fields').item.json.created_at }}",
+            "prototype_url": "",
+            "prototype_sent_at": "",
+            "call_booked": "false",
+            "follow_up_count": "0"
+          }
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000009",
+      "name": "Google Sheets - Store Lead",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1440, 500],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "ProtoLaunch Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: true, lead_id: $('Set Lead Fields').item.json.lead_id, message: 'Your idea has been received! Check your email for confirmation.' }) }}",
+        "options": {
+          "responseCode": 201,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000010",
+      "name": "Respond - Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1700, 300]
+    }
+  ],
+  "connections": {
+    "Webhook - Lead Form": {
+      "main": [
+        [
+          {
+            "node": "Validate Lead Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Lead Data": {
+      "main": [
+        [
+          {
+            "node": "Set Lead Fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond - Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Lead Fields": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Check Company Website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP - Check Company Website": {
+      "main": [
+        [
+          {
+            "node": "Enrich - Parse Website Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich - Parse Website Data": {
+      "main": [
+        [
+          {
+            "node": "Slack - Notify New Lead",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Email - Confirmation to Prospect",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Google Sheets - Store Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack - Notify New Lead": {
+      "main": [
+        [
+          {
+            "node": "Respond - Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "id": "tag-protolaunch",
+      "name": "ProtoLaunch"
+    },
+    {
+      "id": "tag-lead-intake",
+      "name": "Lead Intake"
+    }
+  ],
+  "triggerCount": 1,
+  "updatedAt": "2026-02-12T00:00:00.000Z",
+  "versionId": "v1.0.0"
+}

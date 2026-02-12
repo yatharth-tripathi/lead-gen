@@ -1,0 +1,551 @@
+{
+  "name": "ProtoLaunch - 02 Prototype Generation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "generate-prototype",
+        "responseMode": "lastNode",
+        "options": {
+          "rawBody": false
+        }
+      },
+      "id": "b1b2c3d4-0002-4000-8000-000000000001",
+      "name": "Webhook - Prototype Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "prototype-generation-webhook"
+    },
+    {
+      "parameters": {},
+      "id": "b1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 500]
+    },
+    {
+      "parameters": {
+        "operation": "lookup",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Leads"
+        },
+        "lookupColumn": "lead_id",
+        "lookupValue": "={{ $json.body?.lead_id || $json.lead_id }}",
+        "options": {}
+      },
+      "id": "b1b2c3d4-0002-4000-8000-000000000003",
+      "name": "Google Sheets - Fetch Lead",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [500, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "ProtoLaunch Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "lead_id",
+              "value": "={{ $json.lead_id }}"
+            },
+            {
+              "name": "name",
+              "value": "={{ $json.name }}"
+            },
+            {
+              "name": "email",
+              "value": "={{ $json.email }}"
+            },
+            {
+              "name": "company",
+              "value": "={{ $json.company }}"
+            },
+            {
+              "name": "idea",
+              "value": "={{ $json.idea }}"
+            },
+            {
+              "name": "budget",
+              "value": "={{ $json.budget }}"
+            },
+            {
+              "name": "timeline",
+              "value": "={{ $json.timeline }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b1b2c3d4-0002-4000-8000-000000000004",
+      "name": "Set - Lead Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "message",
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "You are a senior product strategist and technical architect at ProtoLaunch, a rapid prototyping agency. Your job is to analyze a prospect's idea and create a detailed project brief that will guide the prototype development.\n\nAnalyze the following prospect information and generate a comprehensive project brief:\n\n**Prospect Name:** {{ $json.name }}\n**Company:** {{ $json.company }}\n**Their Idea:** {{ $json.idea }}\n**Budget Range:** {{ $json.budget }}\n**Timeline:** {{ $json.timeline }}\n\nGenerate a JSON response with this exact structure:\n{\n  \"project_name\": \"A catchy, professional project name\",\n  \"elevator_pitch\": \"One-sentence description of the product\",\n  \"target_audience\": \"Who this product serves\",\n  \"core_problem\": \"The main problem being solved\",\n  \"value_proposition\": \"Why users would choose this product\",\n  \"screens\": [\n    {\n      \"name\": \"Screen name\",\n      \"purpose\": \"What this screen accomplishes\",\n      \"key_elements\": [\"list\", \"of\", \"UI\", \"elements\"],\n      \"user_action\": \"Primary action the user takes here\"\n    }\n  ],\n  \"color_scheme\": {\n    \"primary\": \"#hex\",\n    \"secondary\": \"#hex\",\n    \"accent\": \"#hex\",\n    \"background\": \"#hex\"\n  },\n  \"tech_recommendations\": [\"Recommended technologies for the full build\"],\n  \"estimated_mvp_timeline\": \"Realistic timeline for full MVP\",\n  \"estimated_mvp_cost_range\": \"Cost range for full MVP\"\n}\n\nInclude exactly 4 screens that demonstrate the core value proposition. Be specific and practical.",
+              "role": "user"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.7,
+          "maxTokens": 2000,
+          "responseFormat": "json_object"
+        }
+      },
+      "id": "b1b2c3d4-0002-4000-8000-000000000005",
+      "name": "OpenAI - Generate Project Brief",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [960, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "OPENAI_CREDENTIAL_ID",
+          "name": "ProtoLaunch OpenAI"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "project_brief",
+              "value": "={{ $json.message.content }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b1b2c3d4-0002-4000-8000-000000000006",
+      "name": "Set - Store Brief",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1200, 300]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "message",
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "You are an expert React/Next.js developer at ProtoLaunch. Your task is to generate a complete, deployable Next.js prototype application based on the project brief below.\n\nProject Brief:\n{{ $json.project_brief }}\n\nProspect Info:\n- Name: {{ $('Set - Lead Context').item.json.name }}\n- Company: {{ $('Set - Lead Context').item.json.company }}\n\nGenerate a complete Next.js application with the following structure. Return a JSON object where keys are file paths and values are the file contents:\n\n{\n  \"package.json\": \"...\",\n  \"next.config.js\": \"...\",\n  \"tailwind.config.js\": \"...\",\n  \"app/layout.tsx\": \"...\",\n  \"app/page.tsx\": \"Main landing/hero screen\",\n  \"app/screen2/page.tsx\": \"Second screen from brief\",\n  \"app/screen3/page.tsx\": \"Third screen from brief\",\n  \"app/screen4/page.tsx\": \"Fourth screen from brief\",\n  \"app/globals.css\": \"Global styles with Tailwind\",\n  \"components/Navigation.tsx\": \"Shared navigation component\",\n  \"components/Footer.tsx\": \"Shared footer component\"\n}\n\nRequirements:\n- Use Next.js 14 App Router\n- Use Tailwind CSS for all styling\n- Use the color scheme from the project brief\n- Include realistic placeholder content (not lorem ipsum)\n- Make it fully responsive\n- Include smooth transitions and hover effects\n- Add a \"Built by ProtoLaunch\" badge in the footer\n- Include navigation between all 4 screens\n- Use Lucide React for icons\n- Make it look polished and professional\n\nReturn ONLY the JSON object with file paths as keys and complete file contents as values. No markdown, no explanations.",
+              "role": "user"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.3,
+          "maxTokens": 8000,
+          "responseFormat": "json_object"
+        }
+      },
+      "id": "b1b2c3d4-0002-4000-8000-000000000007",
+      "name": "OpenAI - Generate Prototype Code",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [1440, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "OPENAI_CREDENTIAL_ID",
+          "name": "ProtoLaunch OpenAI"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse the generated code from OpenAI\nconst generatedCode = JSON.parse($input.first().json.message.content);\nconst leadId = $('Set - Lead Context').first().json.lead_id;\nconst projectName = JSON.parse($('Set - Store Brief').first().json.project_brief).project_name || 'prototype';\n\n// Create a clean project name for the repo\nconst repoName = `protolaunch-${leadId.toLowerCase()}-${projectName.toLowerCase().replace(/[^a-z0-9]/g, '-').substring(0, 30)}`;\n\n// Prepare files array for Vercel deployment\nconst files = Object.entries(generatedCode).map(([path, content]) => ({\n  file: path,\n  data: typeof content === 'string' ? content : JSON.stringify(content, null, 2)\n}));\n\nreturn {\n  json: {\n    repoName,\n    leadId,\n    projectName,\n    files,\n    fileCount: files.length\n  }\n};"
+      },
+      "id": "b1b2c3d4-0002-4000-8000-000000000008",
+      "name": "Code - Prepare Deployment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.vercel.com/v13/deployments",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  name: $json.repoName,\n  files: $json.files,\n  projectSettings: {\n    framework: 'nextjs',\n    buildCommand: 'next build',\n    outputDirectory: '.next',\n    installCommand: 'npm install'\n  },\n  target: 'production',\n  gitSource: null\n}) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "b1b2c3d4-0002-4000-8000-000000000009",
+      "name": "HTTP - Deploy to Vercel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1920, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "VERCEL_CREDENTIAL_ID",
+          "name": "Vercel API Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "deployment_url",
+              "value": "={{ 'https://' + $json.url }}"
+            },
+            {
+              "name": "deployment_id",
+              "value": "={{ $json.id }}"
+            },
+            {
+              "name": "deployment_state",
+              "value": "={{ $json.readyState || $json.state }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b1b2c3d4-0002-4000-8000-000000000010",
+      "name": "Set - Deployment Info",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2160, 300]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $('Set - Lead Context').item.json.lead_id }}",
+            "status": "prototype_sent",
+            "prototype_url": "={{ $json.deployment_url }}",
+            "prototype_sent_at": "={{ new Date().toISOString() }}",
+            "project_brief": "={{ $('Set - Store Brief').item.json.project_brief }}"
+          }
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "id": "b1b2c3d4-0002-4000-8000-000000000011",
+      "name": "Google Sheets - Update Lead Status",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [2400, 160],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "ProtoLaunch Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "channel": "#prototypes",
+        "text": "",
+        "blocksUi": {
+          "blocksValues": [
+            {
+              "type": "header",
+              "text": {
+                "type": "plain_text",
+                "text": "Prototype Deployed!"
+              }
+            },
+            {
+              "type": "section",
+              "text": {
+                "type": "mrkdwn",
+                "text": "*Lead:* {{ $('Set - Lead Context').item.json.name }} ({{ $('Set - Lead Context').item.json.company }})\n*Lead ID:* {{ $('Set - Lead Context').item.json.lead_id }}\n*Prototype URL:* {{ $json.deployment_url }}"
+              }
+            },
+            {
+              "type": "section",
+              "text": {
+                "type": "mrkdwn",
+                "text": "*Next Steps:*\n1. Record a Loom walkthrough video\n2. Add Loom link to the email template below\n3. Delivery email will be sent automatically"
+              }
+            },
+            {
+              "type": "actions",
+              "elements": [
+                {
+                  "type": "button",
+                  "text": {
+                    "type": "plain_text",
+                    "text": "View Prototype"
+                  },
+                  "url": "{{ $json.deployment_url }}",
+                  "style": "primary"
+                },
+                {
+                  "type": "button",
+                  "text": {
+                    "type": "plain_text",
+                    "text": "Record Loom"
+                  },
+                  "url": "https://www.loom.com/record"
+                }
+              ]
+            }
+          ]
+        },
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "b1b2c3d4-0002-4000-8000-000000000012",
+      "name": "Slack - Prototype Deployed",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [2400, 340],
+      "credentials": {
+        "slackApi": {
+          "id": "SLACK_CREDENTIAL_ID",
+          "name": "ProtoLaunch Slack"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "hello@protolaunch.com",
+        "toEmail": "={{ $('Set - Lead Context').item.json.email }}",
+        "subject": "{{ $('Set - Lead Context').item.json.name }}, your prototype is LIVE!",
+        "emailType": "html",
+        "html": "<!DOCTYPE html>\n<html>\n<head>\n  <style>\n    body { font-family: 'Inter', -apple-system, sans-serif; color: #1a1a2e; line-height: 1.6; margin: 0; padding: 0; background-color: #f8f9fa; }\n    .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }\n    .header { background: linear-gradient(135deg, #10b981 0%, #059669 100%); padding: 40px 30px; text-align: center; }\n    .header h1 { color: #ffffff; font-size: 28px; margin: 0; font-weight: 700; }\n    .header p { color: rgba(255,255,255,0.9); margin: 8px 0 0; font-size: 16px; }\n    .content { padding: 40px 30px; }\n    .prototype-card { background: linear-gradient(135deg, #f0fdf4, #ecfdf5); border: 2px solid #10b981; border-radius: 12px; padding: 24px; margin: 20px 0; text-align: center; }\n    .prototype-card h3 { color: #065f46; margin: 0 0 8px; }\n    .prototype-link { display: inline-block; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white !important; text-decoration: none; padding: 16px 40px; border-radius: 8px; font-weight: 700; font-size: 18px; margin: 16px 0; }\n    .video-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; margin: 20px 0; text-align: center; }\n    .cta-call { display: inline-block; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white !important; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: 600; font-size: 16px; margin: 20px 0; }\n    .footer { background: #f8f9fa; padding: 24px 30px; text-align: center; font-size: 13px; color: #6b7280; }\n  </style>\n</head>\n<body>\n  <div class=\"container\">\n    <div class=\"header\">\n      <h1>Your Prototype is Ready!</h1>\n      <p>We built something special for you</p>\n    </div>\n    <div class=\"content\">\n      <p>Hi {{ $('Set - Lead Context').item.json.name }},</p>\n      <p>Great news! Our team has built a working prototype based on your idea. We've translated your vision into a real, interactive application that you can click through right now.</p>\n      \n      <div class=\"prototype-card\">\n        <h3>Your Live Prototype</h3>\n        <p>Click below to see your idea come to life:</p>\n        <a href=\"{{ $json.deployment_url }}\" class=\"prototype-link\">View Your Prototype</a>\n        <p style=\"font-size: 13px; color: #6b7280; margin-top: 12px;\">This link will be active for 14 days</p>\n      </div>\n\n      <div class=\"video-card\">\n        <h3>Walkthrough Video</h3>\n        <p>Watch our team walk you through each screen and explain the design decisions:</p>\n        <a href=\"LOOM_VIDEO_URL_PLACEHOLDER\" style=\"color: #667eea; font-weight: 600;\">Watch the 3-minute walkthrough</a>\n        <p style=\"font-size: 13px; color: #6b7280;\">Our team will send the video link separately within a few hours</p>\n      </div>\n\n      <p><strong>What we built:</strong></p>\n      <ul>\n        <li>4 interactive screens showcasing your core user journey</li>\n        <li>Responsive design that works on desktop and mobile</li>\n        <li>Realistic UI with your brand direction in mind</li>\n        <li>Modern tech stack (Next.js + Tailwind CSS)</li>\n      </ul>\n\n      <p><strong>Ready to discuss taking this further?</strong></p>\n      <p>Let's hop on a 30-minute strategy call to discuss the prototype, your feedback, and the roadmap to turn this into a full product.</p>\n      \n      <p style=\"text-align: center;\">\n        <a href=\"https://cal.com/protolaunch/strategy-call?lead={{ $('Set - Lead Context').item.json.lead_id }}\" class=\"cta-call\">Book Your Strategy Call</a>\n      </p>\n\n      <p>Looking forward to hearing your thoughts!</p>\n      <p>Best,<br><strong>The ProtoLaunch Team</strong></p>\n    </div>\n    <div class=\"footer\">\n      <p>ProtoLaunch - From Idea to Prototype in 48 Hours</p>\n      <p>Reference: {{ $('Set - Lead Context').item.json.lead_id }}</p>\n    </div>\n  </div>\n</body>\n</html>",
+        "options": {
+          "replyTo": "team@protolaunch.com"
+        }
+      },
+      "id": "b1b2c3d4-0002-4000-8000-000000000013",
+      "name": "Email - Send Prototype to Prospect",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [2400, 520],
+      "credentials": {
+        "smtp": {
+          "id": "SMTP_CREDENTIAL_ID",
+          "name": "ProtoLaunch SendGrid SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Set - Lead Context').item.json.webhook_callback || 'https://your-app.protolaunch.com/api/webhooks/prototype-status' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ lead_id: $('Set - Lead Context').item.json.lead_id, status: 'prototype_sent', prototype_url: $('Set - Deployment Info').item.json.deployment_url, sent_at: new Date().toISOString() }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "b1b2c3d4-0002-4000-8000-000000000014",
+      "name": "HTTP - Callback to App",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2640, 340],
+      "continueOnFail": true
+    }
+  ],
+  "connections": {
+    "Webhook - Prototype Trigger": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Fetch Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Fetch Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Fetch Lead": {
+      "main": [
+        [
+          {
+            "node": "Set - Lead Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set - Lead Context": {
+      "main": [
+        [
+          {
+            "node": "OpenAI - Generate Project Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI - Generate Project Brief": {
+      "main": [
+        [
+          {
+            "node": "Set - Store Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set - Store Brief": {
+      "main": [
+        [
+          {
+            "node": "OpenAI - Generate Prototype Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI - Generate Prototype Code": {
+      "main": [
+        [
+          {
+            "node": "Code - Prepare Deployment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Prepare Deployment": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Deploy to Vercel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP - Deploy to Vercel": {
+      "main": [
+        [
+          {
+            "node": "Set - Deployment Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set - Deployment Info": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Update Lead Status",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Slack - Prototype Deployed",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Email - Send Prototype to Prospect",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack - Prototype Deployed": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Callback to App",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": 300,
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "id": "tag-protolaunch",
+      "name": "ProtoLaunch"
+    },
+    {
+      "id": "tag-prototype",
+      "name": "Prototype Generation"
+    }
+  ],
+  "triggerCount": 2,
+  "updatedAt": "2026-02-12T00:00:00.000Z",
+  "versionId": "v1.0.0"
+}

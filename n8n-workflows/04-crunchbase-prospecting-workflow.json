@@ -1,0 +1,501 @@
+{
+  "name": "ProtoLaunch - 04 Crunchbase Prospecting",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [1],
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "d1b2c3d4-0004-4000-8000-000000000001",
+      "name": "Schedule - Weekly Monday 9AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {},
+      "id": "d1b2c3d4-0004-4000-8000-000000000002",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 500]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.crunchbase.com/api/v4/searches/organizations",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"field_ids\": [\n    \"identifier\",\n    \"short_description\",\n    \"categories\",\n    \"location_identifiers\",\n    \"founded_on\",\n    \"num_employees_enum\",\n    \"website_url\",\n    \"linkedin\",\n    \"contact_email\",\n    \"last_funding_type\",\n    \"last_funding_at\",\n    \"funding_total\",\n    \"investor_identifiers\"\n  ],\n  \"order\": [\n    {\n      \"field_id\": \"last_funding_at\",\n      \"sort\": \"desc\"\n    }\n  ],\n  \"query\": [\n    {\n      \"type\": \"predicate\",\n      \"field_id\": \"last_funding_at\",\n      \"operator_id\": \"gte\",\n      \"values\": [\"{{ new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] }}\"]\n    },\n    {\n      \"type\": \"predicate\",\n      \"field_id\": \"last_funding_type\",\n      \"operator_id\": \"includes\",\n      \"values\": [\"seed\", \"pre_seed\", \"angel\", \"series_a\"]\n    },\n    {\n      \"type\": \"predicate\",\n      \"field_id\": \"categories\",\n      \"operator_id\": \"includes\",\n      \"values\": [\"SaaS\", \"FinTech\", \"HealthTech\", \"EdTech\", \"E-Commerce\", \"Artificial Intelligence\", \"Marketplace\", \"Developer Tools\", \"Enterprise Software\"]\n    },\n    {\n      \"type\": \"predicate\",\n      \"field_id\": \"num_employees_enum\",\n      \"operator_id\": \"includes\",\n      \"values\": [\"c_00001_00010\", \"c_00011_00050\", \"c_00051_00100\"]\n    }\n  ],\n  \"limit\": 50\n}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "d1b2c3d4-0004-4000-8000-000000000003",
+      "name": "HTTP - Crunchbase Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 400],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CRUNCHBASE_CREDENTIAL_ID",
+          "name": "Crunchbase API Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse Crunchbase results and extract relevant data\nconst response = $input.first().json;\nconst entities = response.entities || [];\n\nconst prospects = entities.map(entity => {\n  const props = entity.properties || {};\n  return {\n    json: {\n      company_name: props.identifier?.value || 'Unknown',\n      company_permalink: props.identifier?.permalink || '',\n      description: props.short_description || '',\n      categories: (props.categories || []).map(c => c.value).join(', '),\n      location: (props.location_identifiers || []).map(l => l.value).join(', '),\n      founded: props.founded_on?.value || 'Unknown',\n      employees: props.num_employees_enum || 'Unknown',\n      website: props.website_url || '',\n      linkedin: props.linkedin?.value || '',\n      contact_email: props.contact_email || '',\n      last_funding_type: props.last_funding_type || '',\n      last_funding_date: props.last_funding_at || '',\n      total_funding: props.funding_total?.value_usd || 0,\n      investors: (props.investor_identifiers || []).map(i => i.value).join(', '),\n      crunchbase_url: `https://www.crunchbase.com/organization/${props.identifier?.permalink || ''}`\n    }\n  };\n});\n\nreturn prospects;"
+      },
+      "id": "d1b2c3d4-0004-4000-8000-000000000004",
+      "name": "Code - Parse Crunchbase Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [740, 400]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-has-funding",
+              "leftValue": "={{ $json.total_funding }}",
+              "rightValue": 100000,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            },
+            {
+              "id": "cond-has-website",
+              "leftValue": "={{ $json.website }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            },
+            {
+              "id": "cond-recent-funding",
+              "leftValue": "={{ $json.last_funding_date }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "d1b2c3d4-0004-4000-8000-000000000005",
+      "name": "Filter - Quality Prospects",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [980, 400]
+    },
+    {
+      "parameters": {
+        "batchSize": 10,
+        "options": {}
+      },
+      "id": "d1b2c3d4-0004-4000-8000-000000000006",
+      "name": "Split In Batches",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [1220, 300]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "message",
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "You are a lead scoring expert for ProtoLaunch, a rapid prototyping agency that builds 48-hour prototypes for startups. Score the following prospect on a scale of 1-100 and provide a brief reasoning.\n\nScoring Criteria:\n- Recently funded (Seed/Series A): +20 points\n- SaaS/Tech product company: +15 points\n- Small team (likely needs dev help): +15 points\n- Has a website (established presence): +10 points\n- Relevant industry (FinTech, HealthTech, EdTech, AI, Marketplace): +15 points\n- Funding amount $500K-$5M (sweet spot): +15 points\n- Recently founded (last 3 years): +10 points\n\nProspect:\n- Company: {{ $json.company_name }}\n- Description: {{ $json.description }}\n- Categories: {{ $json.categories }}\n- Location: {{ $json.location }}\n- Founded: {{ $json.founded }}\n- Employees: {{ $json.employees }}\n- Website: {{ $json.website }}\n- Last Funding: {{ $json.last_funding_type }} on {{ $json.last_funding_date }}\n- Total Funding: ${{ $json.total_funding }}\n- Investors: {{ $json.investors }}\n\nRespond with JSON:\n{\n  \"score\": <number 1-100>,\n  \"priority\": \"high\" | \"medium\" | \"low\",\n  \"reasoning\": \"Brief explanation of score\",\n  \"outreach_angle\": \"Suggested personalized outreach angle for this company\",\n  \"estimated_need\": \"What kind of prototype they might need\"\n}",
+              "role": "user"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.3,
+          "maxTokens": 500,
+          "responseFormat": "json_object"
+        }
+      },
+      "id": "d1b2c3d4-0004-4000-8000-000000000007",
+      "name": "OpenAI - Score Prospect",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [1460, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "OPENAI_CREDENTIAL_ID",
+          "name": "ProtoLaunch OpenAI"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Merge prospect data with AI scoring\nconst prospect = $('Split In Batches').first().json;\nconst scoring = JSON.parse($input.first().json.message.content);\n\nreturn {\n  json: {\n    ...prospect,\n    ai_score: scoring.score,\n    ai_priority: scoring.priority,\n    ai_reasoning: scoring.reasoning,\n    ai_outreach_angle: scoring.outreach_angle,\n    ai_estimated_need: scoring.estimated_need,\n    scored_at: new Date().toISOString()\n  }\n};"
+      },
+      "id": "d1b2c3d4-0004-4000-8000-000000000008",
+      "name": "Code - Merge Score with Prospect",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1700, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-high-score",
+              "leftValue": "={{ $json.ai_score }}",
+              "rightValue": 50,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "d1b2c3d4-0004-4000-8000-000000000009",
+      "name": "Filter - Score Above 50",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1940, 300]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Prospects"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "prospect_id": "={{ 'PROS-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).substring(2, 6).toUpperCase() }}",
+            "company_name": "={{ $json.company_name }}",
+            "description": "={{ $json.description }}",
+            "categories": "={{ $json.categories }}",
+            "location": "={{ $json.location }}",
+            "website": "={{ $json.website }}",
+            "linkedin": "={{ $json.linkedin }}",
+            "contact_email": "={{ $json.contact_email }}",
+            "employees": "={{ $json.employees }}",
+            "last_funding_type": "={{ $json.last_funding_type }}",
+            "last_funding_date": "={{ $json.last_funding_date }}",
+            "total_funding_usd": "={{ $json.total_funding }}",
+            "investors": "={{ $json.investors }}",
+            "crunchbase_url": "={{ $json.crunchbase_url }}",
+            "ai_score": "={{ $json.ai_score }}",
+            "ai_priority": "={{ $json.ai_priority }}",
+            "ai_reasoning": "={{ $json.ai_reasoning }}",
+            "ai_outreach_angle": "={{ $json.ai_outreach_angle }}",
+            "ai_estimated_need": "={{ $json.ai_estimated_need }}",
+            "outreach_status": "pending",
+            "added_at": "={{ new Date().toISOString() }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "d1b2c3d4-0004-4000-8000-000000000010",
+      "name": "Google Sheets - Add Prospect",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [2200, 200],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "ProtoLaunch Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Aggregate all scored prospects for the weekly summary\nconst allProspects = $input.all();\n\nconst highPriority = allProspects.filter(p => p.json.ai_priority === 'high');\nconst mediumPriority = allProspects.filter(p => p.json.ai_priority === 'medium');\nconst lowPriority = allProspects.filter(p => p.json.ai_priority === 'low');\n\nconst topProspects = allProspects\n  .sort((a, b) => (b.json.ai_score || 0) - (a.json.ai_score || 0))\n  .slice(0, 10);\n\nconst summaryLines = topProspects.map((p, i) => \n  `${i + 1}. *${p.json.company_name}* (Score: ${p.json.ai_score}) - ${p.json.last_funding_type} - $${(p.json.total_funding / 1000000).toFixed(1)}M\\n   _${p.json.ai_outreach_angle}_`\n).join('\\n\\n');\n\nreturn {\n  json: {\n    total_found: allProspects.length,\n    high_priority_count: highPriority.length,\n    medium_priority_count: mediumPriority.length,\n    low_priority_count: lowPriority.length,\n    top_prospects_summary: summaryLines,\n    week_of: new Date().toISOString().split('T')[0]\n  }\n};"
+      },
+      "id": "d1b2c3d4-0004-4000-8000-000000000011",
+      "name": "Code - Build Weekly Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2200, 420]
+    },
+    {
+      "parameters": {
+        "channel": "#prospecting",
+        "text": "",
+        "blocksUi": {
+          "blocksValues": [
+            {
+              "type": "header",
+              "text": {
+                "type": "plain_text",
+                "text": "Weekly Prospect Report"
+              }
+            },
+            {
+              "type": "section",
+              "text": {
+                "type": "mrkdwn",
+                "text": "*Week of {{ $json.week_of }}*\n\nWe found *{{ $json.total_found }}* new qualified prospects from Crunchbase this week."
+              }
+            },
+            {
+              "type": "section",
+              "fields": [
+                {
+                  "type": "mrkdwn",
+                  "text": "*High Priority:* {{ $json.high_priority_count }}"
+                },
+                {
+                  "type": "mrkdwn",
+                  "text": "*Medium Priority:* {{ $json.medium_priority_count }}"
+                },
+                {
+                  "type": "mrkdwn",
+                  "text": "*Low Priority:* {{ $json.low_priority_count }}"
+                }
+              ]
+            },
+            {
+              "type": "divider"
+            },
+            {
+              "type": "section",
+              "text": {
+                "type": "mrkdwn",
+                "text": "*Top 10 Prospects This Week:*\n\n{{ $json.top_prospects_summary }}"
+              }
+            },
+            {
+              "type": "divider"
+            },
+            {
+              "type": "actions",
+              "elements": [
+                {
+                  "type": "button",
+                  "text": {
+                    "type": "plain_text",
+                    "text": "View Full Prospect Sheet"
+                  },
+                  "url": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=PROSPECTS_SHEET_GID",
+                  "style": "primary"
+                },
+                {
+                  "type": "button",
+                  "text": {
+                    "type": "plain_text",
+                    "text": "Start Outreach"
+                  },
+                  "url": "https://your-crm.protolaunch.com/outreach/new-batch"
+                }
+              ]
+            }
+          ]
+        },
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "d1b2c3d4-0004-4000-8000-000000000012",
+      "name": "Slack - Weekly Prospect Report",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [2460, 420],
+      "credentials": {
+        "slackApi": {
+          "id": "SLACK_CREDENTIAL_ID",
+          "name": "ProtoLaunch Slack"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule - Weekly Monday 9AM": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Crunchbase Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Crunchbase Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP - Crunchbase Search": {
+      "main": [
+        [
+          {
+            "node": "Code - Parse Crunchbase Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Parse Crunchbase Data": {
+      "main": [
+        [
+          {
+            "node": "Filter - Quality Prospects",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter - Quality Prospects": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Split In Batches": {
+      "main": [
+        [
+          {
+            "node": "OpenAI - Score Prospect",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI - Score Prospect": {
+      "main": [
+        [
+          {
+            "node": "Code - Merge Score with Prospect",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Merge Score with Prospect": {
+      "main": [
+        [
+          {
+            "node": "Filter - Score Above 50",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter - Score Above 50": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Add Prospect",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Code - Build Weekly Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Google Sheets - Add Prospect": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Build Weekly Summary": {
+      "main": [
+        [
+          {
+            "node": "Slack - Weekly Prospect Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "id": "tag-protolaunch",
+      "name": "ProtoLaunch"
+    },
+    {
+      "id": "tag-prospecting",
+      "name": "Outbound Prospecting"
+    }
+  ],
+  "triggerCount": 2,
+  "updatedAt": "2026-02-12T00:00:00.000Z",
+  "versionId": "v1.0.0"
+}
