@@ -95,27 +95,6 @@ export const PATCH = asyncHandler(
     // Update lead in database
     const lead = await updateLead(id, validatedData);
 
-    // Trigger n8n webhook for status updates
-    if (validatedData.status && process.env.N8N_WEBHOOK_URL) {
-      fetch(process.env.N8N_WEBHOOK_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(process.env.N8N_API_KEY && {
-            Authorization: `Bearer ${process.env.N8N_API_KEY}`,
-          }),
-        },
-        body: JSON.stringify({
-          event: "lead.updated",
-          leadId: id,
-          updates: validatedData,
-          lead,
-        }),
-      }).catch((error) => {
-        console.error("[N8N] Webhook failed:", error);
-      });
-    }
-
     logger.log(200);
 
     const response = successResponse(lead);
