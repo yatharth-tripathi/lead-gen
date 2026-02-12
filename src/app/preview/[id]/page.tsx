@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useParams } from "next/navigation";
 import {
   Clock,
@@ -36,139 +36,139 @@ interface PrototypeData {
 }
 
 const buildSteps = [
-  { icon: Code, label: "Analyzing your idea", duration: 4000 },
-  { icon: Layout, label: "Designing page structure", duration: 6000 },
-  { icon: Palette, label: "Crafting UI components", duration: 8000 },
-  { icon: Sparkles, label: "Polishing interactions", duration: 10000 },
+  { icon: Code, label: "Analyzing your idea" },
+  { icon: Layout, label: "Designing page structure" },
+  { icon: Palette, label: "Crafting UI components" },
+  { icon: Sparkles, label: "Polishing interactions" },
 ];
 
-const MAX_POLL_TIME = 5 * 60 * 1000; // 5 minute timeout
+const MAX_POLL_TIME = 5 * 60 * 1000;
 
 export default function PreviewPage() {
-  const params = useParams();
+  const { id } = useParams<{ id: string }>();
   const [data, setData] = useState<PrototypeData | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
-  const [generationTriggered, setGenerationTriggered] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [currentBuildStep, setCurrentBuildStep] = useState(0);
   const [showInterest, setShowInterest] = useState(false);
   const [interestSent, setInterestSent] = useState(false);
   const [interestMessage, setInterestMessage] = useState("");
   const [sendingInterest, setSendingInterest] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const buildStepRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const pollStartRef = useRef<number>(0);
+  const stepRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const fetchData = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/prototype/${params.id}`);
-      if (res.ok) {
-        const json = await res.json();
-        return json.data as PrototypeData;
-      }
-    } catch {
-      // Network error
-    }
-    return null;
-  }, [params.id]);
-
-  // Initial load
+  // Single effect: load → trigger generation if needed → poll → update
   useEffect(() => {
-    async function load() {
-      const result = await fetchData();
-      if (result) setData(result);
+    let cancelled = false;
+
+    function stopTimers() {
+      if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+      if (stepRef.current) { clearInterval(stepRef.current); stepRef.current = null; }
+    }
+
+    async function fetchPrototype(): Promise<PrototypeData | null> {
+      try {
+        const res = await fetch(`/api/prototype/${id}`, {
+          cache: "no-store",
+          headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
+        });
+        if (res.ok) return (await res.json()).data as PrototypeData;
+      } catch { /* network error */ }
+      return null;
+    }
+
+    async function init() {
+      const result = await fetchPrototype();
+      if (cancelled) return;
+
+      if (!result) {
+        setLoading(false);
+        return;
+      }
+
+      setData(result);
       setLoading(false);
-    }
-    load();
-  }, [fetchData]);
 
-  // Trigger generation if prototype doesn't exist yet
-  useEffect(() => {
-    if (!data || generationTriggered) return;
-    if (data.prototype_url || data.status !== "new") return;
+      // Already has prototype or not a new lead — done
+      if (result.prototype_url || result.status !== "new") return;
 
-    setGenerationTriggered(true);
-    setGenerating(true);
-    pollStartRef.current = Date.now();
+      // --- Trigger generation ---
+      setGenerating(true);
+      setGenerationError(null);
+      const pollStart = Date.now();
 
-    // Fire generation request — track response for errors
-    fetch("/api/generate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ leadId: data.id }),
-    })
-      .then(async (res) => {
-        if (!res.ok) {
-          const json = await res.json().catch(() => null);
-          const msg = json?.error?.message || `Generation failed (${res.status})`;
-          setGenerationError(msg);
-          setGenerating(false);
-          if (pollRef.current) clearInterval(pollRef.current);
-          if (buildStepRef.current) clearInterval(buildStepRef.current);
-        }
+      // Fire generation (don't await — poll for result)
+      fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leadId: result.id }),
       })
-      .catch(() => {
-        setGenerationError("Network error — could not reach server");
-        setGenerating(false);
-        if (pollRef.current) clearInterval(pollRef.current);
-        if (buildStepRef.current) clearInterval(buildStepRef.current);
-      });
+        .then(async (res) => {
+          if (cancelled) return;
+          if (!res.ok) {
+            const json = await res.json().catch(() => null);
+            setGenerationError(json?.error?.message || `Generation failed (${res.status})`);
+            setGenerating(false);
+            stopTimers();
+          }
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setGenerationError("Network error — could not reach server");
+          setGenerating(false);
+          stopTimers();
+        });
 
-    // Start polling for completion
-    pollRef.current = setInterval(async () => {
-      // Timeout check
-      if (Date.now() - pollStartRef.current > MAX_POLL_TIME) {
-        setGenerationError("Generation is taking longer than expected. Please refresh the page to check again.");
-        setGenerating(false);
-        if (pollRef.current) clearInterval(pollRef.current);
-        if (buildStepRef.current) clearInterval(buildStepRef.current);
-        return;
-      }
+      // Poll every 3s for completion
+      pollRef.current = setInterval(async () => {
+        if (cancelled) { stopTimers(); return; }
+        if (Date.now() - pollStart > MAX_POLL_TIME) {
+          setGenerationError("Generation is taking longer than expected. Please refresh the page.");
+          setGenerating(false);
+          stopTimers();
+          return;
+        }
+        const updated = await fetchPrototype();
+        if (!updated || cancelled) return;
+        if (updated.generation_status === "failed") {
+          setGenerationError("Generation failed. Please try again.");
+          setGenerating(false);
+          stopTimers();
+          return;
+        }
+        if (updated.prototype_url) {
+          setData(updated);
+          setGenerating(false);
+          stopTimers();
+        }
+      }, 3000);
 
-      const result = await fetchData();
-      if (!result) return;
+      // Animate build steps
+      let step = 0;
+      stepRef.current = setInterval(() => {
+        if (cancelled) return;
+        step = (step + 1) % buildSteps.length;
+        setCurrentBuildStep(step);
+      }, 5000);
+    }
 
-      // Check for failure via status or generation_status
-      if (result.generation_status === "failed") {
-        setGenerationError("Generation failed. Please try again.");
-        setGenerating(false);
-        if (pollRef.current) clearInterval(pollRef.current);
-        if (buildStepRef.current) clearInterval(buildStepRef.current);
-        return;
-      }
-
-      // Check for completion
-      if (result.prototype_url) {
-        setData(result);
-        setGenerating(false);
-        if (pollRef.current) clearInterval(pollRef.current);
-        if (buildStepRef.current) clearInterval(buildStepRef.current);
-      }
-    }, 4000);
-
-    // Animate build steps
-    let step = 0;
-    buildStepRef.current = setInterval(() => {
-      step = (step + 1) % buildSteps.length;
-      setCurrentBuildStep(step);
-    }, 5000);
+    init();
 
     return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-      if (buildStepRef.current) clearInterval(buildStepRef.current);
+      cancelled = true;
+      stopTimers();
     };
-  }, [data, generationTriggered, fetchData]);
+  }, [id, retryKey]);
 
   function handleRetry() {
     setGenerationError(null);
-    setGenerationTriggered(false);
     setGenerating(false);
     setCurrentBuildStep(0);
-    // Re-fetch data to get latest state
-    fetchData().then((result) => {
-      if (result) setData(result);
-    });
+    setData(null);
+    setLoading(true);
+    setRetryKey((k) => k + 1);
   }
 
   async function handleInterestSubmit() {
@@ -436,7 +436,6 @@ export default function PreviewPage() {
           src={data.prototype_url}
           className="w-full border-0"
           style={{ height: "calc(100vh - 57px)" }}
-          sandbox="allow-scripts allow-same-origin"
           title="Prototype Preview"
         />
       )}
