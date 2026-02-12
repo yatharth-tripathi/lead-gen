@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS leads (
   status TEXT NOT NULL DEFAULT 'new'
     CHECK (status IN ('new', 'prototype_sent', 'call_booked', 'proposal_sent', 'closed_won', 'closed_lost')),
   prototype_url TEXT,
+  prototype_html TEXT,
   walkthrough_url TEXT,
   notes TEXT DEFAULT '',
   metadata JSONB DEFAULT '{}',
