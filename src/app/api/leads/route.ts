@@ -1,7 +1,7 @@
 /**
  * Leads API Route
- * GET /api/leads - List all leads with filters
- * POST /api/leads - Create new lead
+ * GET /api/leads — List all leads with filters
+ * POST /api/leads — Create new lead + send welcome email
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -18,28 +18,22 @@ import {
   corsHeaders,
   createRequestLogger,
 } from "@/lib/api/middleware";
+import { sendWelcomeEmail } from "@/lib/email/send";
 
-/**
- * OPTIONS - Handle CORS preflight
- */
 export async function OPTIONS() {
   return NextResponse.json({}, { headers: corsHeaders });
 }
 
 /**
- * GET - List all leads with filters and pagination
+ * GET — List all leads with filters and pagination
  */
 export const GET = asyncHandler(async (req: NextRequest) => {
   const logger = createRequestLogger(req);
-
-  // Apply rate limiting (100 requests per minute)
   await checkRateLimit(req, { maxRequests: 100, windowMs: 60 * 1000 });
 
-  // Parse query parameters
   const searchParams = req.nextUrl.searchParams;
   const pagination = validatePagination(searchParams);
 
-  // Parse filters
   const filters = leadFiltersSchema.parse({
     status: searchParams.get("status") || undefined,
     industry: searchParams.get("industry") || undefined,
@@ -47,14 +41,11 @@ export const GET = asyncHandler(async (req: NextRequest) => {
     search: searchParams.get("search") || undefined,
   });
 
-  // Fetch leads from database
   const { leads, total } = await listLeads(filters, pagination);
 
   logger.log(200);
 
   const response = paginatedResponse(leads, total, pagination.page, pagination.limit);
-
-  // Add CORS headers
   Object.entries(corsHeaders).forEach(([key, value]) => {
     response.headers.set(key, value);
   });
@@ -63,39 +54,21 @@ export const GET = asyncHandler(async (req: NextRequest) => {
 });
 
 /**
- * POST - Create new lead
+ * POST — Create new lead
+ * Returns the lead ID so the frontend can redirect to /preview/[id]
  */
 export const POST = asyncHandler(async (req: NextRequest) => {
   const logger = createRequestLogger(req);
-
-  // Apply rate limiting (10 new leads per minute per IP)
   await checkRateLimit(req, { maxRequests: 10, windowMs: 60 * 1000 });
 
-  // Parse and validate request body
   const body = await req.json();
   const validatedData = createLeadSchema.parse(body);
 
-  // Create lead in database
   const lead = await createLead(validatedData);
 
-  // TODO: Trigger n8n webhook asynchronously
-  if (process.env.N8N_WEBHOOK_URL) {
-    fetch(process.env.N8N_WEBHOOK_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(process.env.N8N_API_KEY && {
-          Authorization: `Bearer ${process.env.N8N_API_KEY}`,
-        }),
-      },
-      body: JSON.stringify({
-        event: "lead.created",
-        lead,
-      }),
-    }).catch((error) => {
-      console.error("[N8N] Webhook failed:", error);
-    });
-  }
+  // Send welcome email (fire and forget)
+  const previewUrl = `${process.env.NEXTAUTH_URL || "http://localhost:3000"}/preview/${lead.id}`;
+  sendWelcomeEmail(lead.email, lead.name, previewUrl).catch(() => {});
 
   logger.log(201);
 
@@ -110,7 +83,6 @@ export const POST = asyncHandler(async (req: NextRequest) => {
     201
   );
 
-  // Add CORS headers
   Object.entries(corsHeaders).forEach(([key, value]) => {
     response.headers.set(key, value);
   });
