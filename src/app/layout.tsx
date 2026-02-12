@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Inter } from "next/font/google";
+import Providers from "./providers";
 import "./globals.css";
 
-const jakarta = Plus_Jakarta_Sans({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700", "800"],
-  variable: "--font-jakarta",
+  variable: "--font-inter",
   display: "swap",
 });
 
@@ -21,9 +21,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={jakarta.variable}>
-      <body className={`${jakarta.className} bg-[#030014] text-gray-200 antialiased noise`}>
-        {children}
+    <html lang="en" className={inter.variable}>
+      <body className={`${inter.className} bg-[#050510] text-zinc-200 antialiased`}>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );
