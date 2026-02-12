@@ -36,19 +36,6 @@ export const leadFiltersSchema = z.object({
   search: z.string().max(200).optional(),
 });
 
-export const webhookActionSchema = z.object({
-  action: z.enum([
-    "update_status",
-    "set_prototype_url",
-    "set_walkthrough_url",
-    "add_note",
-    "update_lead",
-  ]),
-  leadId: z.string().min(1, "Lead ID is required"),
-  data: z.record(z.string(), z.unknown()),
-});
-
 export type CreateLeadInput = z.infer<typeof createLeadSchema>;
 export type UpdateLeadInput = z.infer<typeof updateLeadSchema>;
 export type LeadFilters = z.infer<typeof leadFiltersSchema>;
-export type WebhookAction = z.infer<typeof webhookActionSchema>;
