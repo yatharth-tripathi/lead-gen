@@ -1,20 +1,20 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Users,
   Send,
   PhoneCall,
   FileText,
   Trophy,
-  DollarSign,
-  Clock,
-  ArrowRight,
-  GripVertical,
   MoreHorizontal,
   Building2,
   TrendingUp,
   TrendingDown,
+  Clock,
+  ArrowRight,
+  Loader2,
+  Sparkles,
 } from "lucide-react";
 
 /* -------------------------------------------------------------------------- */
@@ -32,72 +32,13 @@ type Status =
 interface Lead {
   id: string;
   name: string;
-  company: string;
-  industry: string;
-  budget: string;
+  email: string;
+  company: string | null;
+  industry: string | null;
+  budget: string | null;
   status: Status;
-  createdAt: string;
+  created_at: string;
 }
-
-/* -------------------------------------------------------------------------- */
-/*  Mock data                                                                  */
-/* -------------------------------------------------------------------------- */
-
-const mockLeads: Lead[] = [
-  { id: "1", name: "Sarah Chen", company: "NovaTech AI", industry: "SaaS", budget: "$15k-25k", status: "new", createdAt: "2026-02-10T09:15:00Z" },
-  { id: "2", name: "Marcus Williams", company: "UrbanFlow", industry: "Logistics", budget: "$25k-50k", status: "new", createdAt: "2026-02-09T14:30:00Z" },
-  { id: "3", name: "Priya Sharma", company: "HealthBridge", industry: "HealthTech", budget: "$50k+", status: "prototype_sent", createdAt: "2026-02-07T11:00:00Z" },
-  { id: "4", name: "James O'Brien", company: "FinEdge", industry: "FinTech", budget: "$25k-50k", status: "prototype_sent", createdAt: "2026-02-06T16:45:00Z" },
-  { id: "5", name: "Lena Kowalski", company: "EduSpark", industry: "EdTech", budget: "$15k-25k", status: "call_booked", createdAt: "2026-02-04T10:20:00Z" },
-  { id: "6", name: "David Park", company: "GreenGrid", industry: "CleanTech", budget: "$50k+", status: "call_booked", createdAt: "2026-02-03T08:00:00Z" },
-  { id: "7", name: "Amara Johnson", company: "StyleVault", industry: "E-Commerce", budget: "$25k-50k", status: "proposal_sent", createdAt: "2026-01-30T13:10:00Z" },
-  { id: "8", name: "Ravi Patel", company: "DataPulse", industry: "SaaS", budget: "$50k+", status: "proposal_sent", createdAt: "2026-01-28T09:45:00Z" },
-  { id: "9", name: "Emily Zhang", company: "PetCircle", industry: "Marketplace", budget: "$15k-25k", status: "closed_won", createdAt: "2026-01-22T15:30:00Z" },
-  { id: "10", name: "Tom Baker", company: "BuildRight", industry: "Construction", budget: "$25k-50k", status: "closed_won", createdAt: "2026-01-20T11:00:00Z" },
-  { id: "11", name: "Nina Alvarez", company: "FoodieHub", industry: "FoodTech", budget: "$15k-25k", status: "closed_won", createdAt: "2026-01-18T14:20:00Z" },
-  { id: "12", name: "Kevin Liu", company: "QuickShip", industry: "Logistics", budget: "$25k-50k", status: "closed_lost", createdAt: "2026-01-25T10:05:00Z" },
-  { id: "13", name: "Sofia Martinez", company: "ArtSpace", industry: "Marketplace", budget: "$5k-15k", status: "closed_lost", createdAt: "2026-01-23T16:00:00Z" },
-];
-
-interface Activity {
-  id: string;
-  type: "lead_created" | "prototype_sent" | "call_booked" | "proposal_sent" | "deal_won" | "deal_lost";
-  message: string;
-  time: string;
-}
-
-const mockActivities: Activity[] = [
-  { id: "a1", type: "lead_created", message: "New lead Sarah Chen from NovaTech AI submitted a request", time: "2 hours ago" },
-  { id: "a2", type: "prototype_sent", message: "Prototype delivered to Priya Sharma (HealthBridge)", time: "5 hours ago" },
-  { id: "a3", type: "call_booked", message: "Discovery call booked with Lena Kowalski — Feb 14 at 2:00 PM", time: "1 day ago" },
-  { id: "a4", type: "deal_won", message: "Contract signed! Emily Zhang (PetCircle) — $18,000", time: "2 days ago" },
-  { id: "a5", type: "proposal_sent", message: "Proposal sent to Amara Johnson at StyleVault — $32,000", time: "3 days ago" },
-  { id: "a6", type: "deal_lost", message: "Kevin Liu (QuickShip) chose another vendor", time: "4 days ago" },
-  { id: "a7", type: "lead_created", message: "New lead Marcus Williams from UrbanFlow submitted a request", time: "4 days ago" },
-  { id: "a8", type: "prototype_sent", message: "Prototype delivered to James O'Brien (FinEdge)", time: "5 days ago" },
-];
-
-/* -------------------------------------------------------------------------- */
-/*  KPI data                                                                   */
-/* -------------------------------------------------------------------------- */
-
-const kpis = [
-  { label: "Total Leads", value: "47", change: "+12%", up: true, icon: Users, color: "blue" },
-  { label: "Prototypes Sent", value: "31", change: "+8%", up: true, icon: Send, color: "violet" },
-  { label: "Calls Booked", value: "22", change: "+15%", up: true, icon: PhoneCall, color: "emerald" },
-  { label: "Proposals Sent", value: "14", change: "+5%", up: true, icon: FileText, color: "amber" },
-  { label: "Contracts Won", value: "9", change: "+20%", up: true, icon: Trophy, color: "green" },
-  { label: "Revenue", value: "$187k", change: "-3%", up: false, icon: DollarSign, color: "rose" },
-];
-
-const colorMap: Record<string, { bg: string; iconBg: string; text: string }> = {
-  blue:    { bg: "bg-blue-50",    iconBg: "bg-blue-100 text-blue-600",    text: "text-blue-600" },
-  violet:  { bg: "bg-violet-50",  iconBg: "bg-violet-100 text-violet-600",  text: "text-violet-600" },
-  emerald: { bg: "bg-emerald-50", iconBg: "bg-emerald-100 text-emerald-600", text: "text-emerald-600" },
-  amber:   { bg: "bg-amber-50",   iconBg: "bg-amber-100 text-amber-600",   text: "text-amber-600" },
-  green:   { bg: "bg-green-50",   iconBg: "bg-green-100 text-green-600",   text: "text-green-600" },
-  rose:    { bg: "bg-rose-50",    iconBg: "bg-rose-100 text-rose-600",    text: "text-rose-600" },
-};
 
 /* -------------------------------------------------------------------------- */
 /*  Pipeline columns                                                           */
@@ -119,17 +60,12 @@ const pipelineColumns: PipelineColumn[] = [
   { key: "closed_lost",    label: "Lost",           dotColor: "bg-red-500",    headerBg: "bg-red-50 text-red-700" },
 ];
 
-/* -------------------------------------------------------------------------- */
-/*  Activity helpers                                                           */
-/* -------------------------------------------------------------------------- */
-
-const activityDotColors: Record<Activity["type"], string> = {
-  lead_created:   "bg-blue-500",
-  prototype_sent: "bg-violet-500",
-  call_booked:    "bg-amber-500",
-  proposal_sent:  "bg-orange-500",
-  deal_won:       "bg-green-500",
-  deal_lost:      "bg-red-500",
+const colorMap: Record<string, { iconBg: string }> = {
+  blue:    { iconBg: "bg-blue-100 text-blue-600" },
+  violet:  { iconBg: "bg-violet-100 text-violet-600" },
+  emerald: { iconBg: "bg-emerald-100 text-emerald-600" },
+  amber:   { iconBg: "bg-amber-100 text-amber-600" },
+  green:   { iconBg: "bg-green-100 text-green-600" },
 };
 
 /* -------------------------------------------------------------------------- */
@@ -137,10 +73,85 @@ const activityDotColors: Record<Activity["type"], string> = {
 /* -------------------------------------------------------------------------- */
 
 export default function DashboardPage() {
-  const [leads] = useState<Lead[]>(mockLeads);
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [generating, setGenerating] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function fetchLeads() {
+      try {
+        const res = await fetch("/api/leads?limit=100");
+        if (res.ok) {
+          const json = await res.json();
+          setLeads(json.data || []);
+        }
+      } catch {
+        // Silently fail — dashboard shows empty state
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchLeads();
+  }, []);
+
+  async function handleGenerate(leadId: string) {
+    setGenerating(leadId);
+    try {
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leadId }),
+      });
+      if (res.ok) {
+        // Refresh leads to get updated status
+        const refresh = await fetch("/api/leads?limit=100");
+        if (refresh.ok) {
+          const json = await refresh.json();
+          setLeads(json.data || []);
+        }
+      }
+    } catch {
+      // Handle error
+    } finally {
+      setGenerating(null);
+    }
+  }
 
   const leadsForColumn = (status: Status) =>
     leads.filter((l) => l.status === status);
+
+  // Compute KPIs from real data
+  const total = leads.length;
+  const byStatus = leads.reduce<Record<string, number>>((acc, l) => {
+    acc[l.status] = (acc[l.status] || 0) + 1;
+    return acc;
+  }, {});
+
+  const kpis = [
+    { label: "Total Leads", value: total, icon: Users, color: "blue" },
+    { label: "Prototypes Sent", value: byStatus.prototype_sent || 0, icon: Send, color: "violet" },
+    { label: "Calls Booked", value: byStatus.call_booked || 0, icon: PhoneCall, color: "emerald" },
+    { label: "Proposals Sent", value: byStatus.proposal_sent || 0, icon: FileText, color: "amber" },
+    { label: "Deals Won", value: byStatus.closed_won || 0, icon: Trophy, color: "green" },
+  ];
+
+  function timeAgo(dateStr: string) {
+    const diff = Date.now() - new Date(dateStr).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    const days = Math.floor(hrs / 24);
+    return `${days}d ago`;
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -153,7 +164,7 @@ export default function DashboardPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         {kpis.map((kpi) => {
           const Icon = kpi.icon;
           const c = colorMap[kpi.color];
@@ -166,18 +177,6 @@ export default function DashboardPage() {
                 <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${c.iconBg}`}>
                   <Icon className="w-4 h-4" />
                 </div>
-                <span
-                  className={`text-xs font-semibold flex items-center gap-0.5 ${
-                    kpi.up ? "text-green-600" : "text-red-500"
-                  }`}
-                >
-                  {kpi.up ? (
-                    <TrendingUp className="w-3 h-3" />
-                  ) : (
-                    <TrendingDown className="w-3 h-3" />
-                  )}
-                  {kpi.change}
-                </span>
               </div>
               <p className="text-2xl font-bold text-slate-900">{kpi.value}</p>
               <p className="text-xs text-slate-500 mt-0.5">{kpi.label}</p>
@@ -231,19 +230,37 @@ export default function DashboardPage() {
                           </p>
                           <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5 truncate">
                             <Building2 className="w-3 h-3 flex-shrink-0" />
-                            {lead.company}
+                            {lead.company || "No company"}
                           </p>
                         </div>
-                        <button className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-slate-600">
-                          <MoreHorizontal className="w-4 h-4" />
-                        </button>
+                        <div className="flex items-center gap-1">
+                          {lead.status === "new" && (
+                            <button
+                              onClick={() => handleGenerate(lead.id)}
+                              disabled={generating === lead.id}
+                              className="opacity-0 group-hover:opacity-100 transition-opacity text-violet-500 hover:text-violet-700"
+                              title="Generate Prototype"
+                            >
+                              {generating === lead.id ? (
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                              ) : (
+                                <Sparkles className="w-4 h-4" />
+                              )}
+                            </button>
+                          )}
+                          <button className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-slate-600">
+                            <MoreHorizontal className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
                       <div className="flex items-center gap-2 mt-2">
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-medium">
-                          {lead.industry}
-                        </span>
+                        {lead.industry && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-medium">
+                            {lead.industry}
+                          </span>
+                        )}
                         <span className="text-[10px] text-slate-400 ml-auto">
-                          {lead.budget}
+                          {lead.budget || "N/A"}
                         </span>
                       </div>
                     </div>
@@ -255,36 +272,49 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Recent Activity */}
+      {/* Recent Leads */}
       <div>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-slate-900">
-            Recent Activity
+            Recent Leads
           </h2>
-          <button className="text-sm text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1">
+          <a
+            href="/dashboard/leads"
+            className="text-sm text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1"
+          >
             View all <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          </a>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100">
-          {mockActivities.map((activity) => (
+          {leads.slice(0, 8).map((lead) => (
             <div
-              key={activity.id}
-              className="flex items-start gap-3 px-5 py-4 hover:bg-slate-50 transition-colors"
+              key={lead.id}
+              className="flex items-center gap-3 px-5 py-4 hover:bg-slate-50 transition-colors"
             >
               <span
-                className={`w-2.5 h-2.5 rounded-full mt-1.5 flex-shrink-0 ${
-                  activityDotColors[activity.type]
+                className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${
+                  pipelineColumns.find((c) => c.key === lead.status)?.dotColor || "bg-slate-300"
                 }`}
               />
               <div className="flex-1 min-w-0">
-                <p className="text-sm text-slate-700">{activity.message}</p>
+                <p className="text-sm text-slate-700">
+                  <span className="font-medium">{lead.name}</span>
+                  {lead.company && (
+                    <span className="text-slate-400"> from {lead.company}</span>
+                  )}
+                </p>
               </div>
               <span className="text-xs text-slate-400 whitespace-nowrap flex items-center gap-1">
                 <Clock className="w-3 h-3" />
-                {activity.time}
+                {timeAgo(lead.created_at)}
               </span>
             </div>
           ))}
+          {leads.length === 0 && (
+            <div className="px-5 py-8 text-center text-sm text-slate-400">
+              No leads yet. Submit a lead from the landing page to get started.
+            </div>
+          )}
         </div>
       </div>
     </div>
