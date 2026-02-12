@@ -1,70 +1,204 @@
 "use client";
 
-import { ArrowRight, Clock, Shield, Zap } from "lucide-react";
-import { motion } from "framer-motion";
+import { ArrowRight, Play } from "lucide-react";
+import {
+  motion,
+  useMotionValue,
+  useSpring,
+  useTransform,
+} from "framer-motion";
+import { useEffect, useState, useCallback } from "react";
+
+const ease = [0.22, 1, 0.36, 1] as const;
 
 const fadeUp = {
-  hidden: { opacity: 0, y: 24 },
+  hidden: { opacity: 0, y: 30, filter: "blur(8px)" },
   visible: (delay: number) => ({
     opacity: 1,
     y: 0,
-    transition: { duration: 0.8, delay, ease: [0.22, 1, 0.36, 1] as const },
+    filter: "blur(0px)",
+    transition: { duration: 0.9, delay, ease },
   }),
 };
 
 export function Hero() {
+  const words = [
+    "SaaS platforms",
+    "E-commerce stores",
+    "AI applications",
+    "Mobile apps",
+    "Marketplaces",
+  ];
+  const [wordIndex, setWordIndex] = useState(0);
+  const [displayText, setDisplayText] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const [count1, setCount1] = useState(0);
+  const [count2, setCount2] = useState(0);
+
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
+  const smoothX = useSpring(mouseX, { stiffness: 50, damping: 20 });
+  const smoothY = useSpring(mouseY, { stiffness: 50, damping: 20 });
+  const moveX = useTransform(smoothX, [-500, 500], [-8, 8]);
+  const moveY = useTransform(smoothY, [-500, 500], [-6, 6]);
+  const rotateX = useTransform(smoothY, [-500, 500], [2, -2]);
+  const rotateY = useTransform(smoothX, [-500, 500], [-2, 2]);
+
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      mouseX.set(e.clientX - rect.left - rect.width / 2);
+      mouseY.set(e.clientY - rect.top - rect.height / 2);
+    },
+    [mouseX, mouseY]
+  );
+
+  useEffect(() => {
+    const current = words[wordIndex];
+    const speed = isDeleting ? 40 : 80;
+
+    if (!isDeleting && displayText === current) {
+      const t = setTimeout(() => setIsDeleting(true), 2500);
+      return () => clearTimeout(t);
+    }
+    if (isDeleting && displayText === "") {
+      setIsDeleting(false);
+      setWordIndex((i) => (i + 1) % words.length);
+      return;
+    }
+
+    const t = setTimeout(() => {
+      setDisplayText(
+        current.substring(0, displayText.length + (isDeleting ? -1 : 1))
+      );
+    }, speed);
+    return () => clearTimeout(t);
+  }, [displayText, isDeleting, wordIndex]);
+
+  useEffect(() => {
+    const t1 = 247,
+      t2 = 180;
+    let step = 0;
+    const total = 50;
+    const interval = setInterval(() => {
+      step++;
+      const p = 1 - Math.pow(1 - step / total, 3);
+      setCount1(Math.floor(t1 * p));
+      setCount2(Math.floor(t2 * p));
+      if (step >= total) {
+        setCount1(t1);
+        setCount2(t2);
+        clearInterval(interval);
+      }
+    }, 30);
+    return () => clearInterval(interval);
+  }, []);
+
   return (
-    <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
-      {/* Background — single soft radial gradient, no orbs */}
-      <div className="absolute inset-0 -z-10">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_-20%,rgba(120,119,198,0.15),transparent)]" />
+    <section
+      className="relative min-h-screen flex items-center justify-center overflow-hidden"
+      onMouseMove={handleMouseMove}
+    >
+      {/* Background gradient */}
+      <div className="absolute inset-0">
+        <div
+          className="absolute -top-[30%] left-[10%] w-[60vw] h-[60vw] max-w-[900px] max-h-[900px] rounded-full opacity-[0.07]"
+          style={{
+            background:
+              "radial-gradient(circle, #8b5cf6 0%, transparent 70%)",
+          }}
+        />
+        <div
+          className="absolute -bottom-[20%] right-[5%] w-[50vw] h-[50vw] max-w-[700px] max-h-[700px] rounded-full opacity-[0.05]"
+          style={{
+            background:
+              "radial-gradient(circle, #6366f1 0%, transparent 70%)",
+          }}
+        />
       </div>
 
-      <div className="max-w-6xl mx-auto px-6 lg:px-8 pt-32 pb-24 sm:pt-40 sm:pb-32">
-        <div className="text-center">
-          {/* Small pill badge */}
+      {/* Grid lines */}
+      <div
+        className="absolute inset-0 opacity-[0.02]"
+        style={{
+          backgroundImage:
+            "linear-gradient(rgba(255,255,255,0.15) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.15) 1px, transparent 1px)",
+          backgroundSize: "80px 80px",
+          maskImage:
+            "radial-gradient(ellipse 50% 50% at 50% 50%, black 0%, transparent 100%)",
+          WebkitMaskImage:
+            "radial-gradient(ellipse 50% 50% at 50% 50%, black 0%, transparent 100%)",
+        }}
+      />
+
+      {/* Content */}
+      <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-8 pt-28 pb-0">
+        <div className="text-center max-w-4xl mx-auto">
+          {/* Badge */}
           <motion.div
             variants={fadeUp}
             initial="hidden"
             animate="visible"
             custom={0}
           >
-            <span className="inline-flex items-center gap-2 text-[13px] font-medium text-gray-400 tracking-wide uppercase">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-white/[0.08] bg-white/[0.02] text-xs font-medium text-zinc-500 tracking-wide">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               Free for qualified startups
             </span>
           </motion.div>
 
-          {/* Main heading */}
+          {/* Headline */}
           <motion.h1
-            className="mt-8 text-[clamp(2.75rem,7vw,6rem)] font-bold leading-[1.05] tracking-[-0.035em] text-white"
+            className="mt-8 text-[clamp(2.5rem,7vw,6rem)] font-semibold leading-[1] tracking-[-0.03em] text-white"
             variants={fadeUp}
             initial="hidden"
             animate="visible"
             custom={0.1}
           >
-            Your app idea,
+            Your app idea.
             <br />
-            <span className="bg-gradient-to-r from-blue-400 via-violet-400 to-purple-400 bg-clip-text text-transparent">
-              built overnight.
-            </span>
+            <span className="text-zinc-500">Built overnight.</span>
           </motion.h1>
 
-          {/* Sub copy */}
-          <motion.p
-            className="mt-7 text-lg sm:text-xl text-gray-400 max-w-xl mx-auto leading-relaxed"
+          {/* Typewriter */}
+          <motion.div
+            className="mt-6 text-lg sm:text-xl text-zinc-600"
             variants={fadeUp}
             initial="hidden"
             animate="visible"
             custom={0.2}
           >
-            We turn your concept into a clickable prototype in under 24 hours.
-            Free. No strings. Just your vision, realized.
+            From idea to{" "}
+            <span className="text-zinc-300 font-medium inline-block min-w-[180px] text-left">
+              {displayText}
+              <motion.span
+                className="inline-block w-[2px] h-[1em] bg-violet-500 ml-0.5 align-middle"
+                animate={{ opacity: [1, 0] }}
+                transition={{
+                  duration: 0.6,
+                  repeat: Infinity,
+                  repeatType: "reverse",
+                }}
+              />
+            </span>
+          </motion.div>
+
+          {/* Subtext */}
+          <motion.p
+            className="mt-4 text-base text-zinc-600 max-w-xl mx-auto leading-relaxed"
+            variants={fadeUp}
+            initial="hidden"
+            animate="visible"
+            custom={0.25}
+          >
+            We transform your concept into a clickable prototype in under 24
+            hours. No commitment. No cost. Just execution.
           </motion.p>
 
-          {/* CTA row */}
+          {/* CTAs */}
           <motion.div
-            className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4"
+            className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3"
             variants={fadeUp}
             initial="hidden"
             animate="visible"
@@ -72,133 +206,168 @@ export function Hero() {
           >
             <a
               href="#get-prototype"
-              className="group inline-flex items-center gap-2.5 bg-white text-gray-950 px-7 py-3.5 rounded-full text-[15px] font-semibold hover:bg-gray-100 transition-colors duration-200"
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-white text-[#050510] text-sm font-semibold hover:bg-zinc-100 transition-colors"
             >
-              Get your free prototype
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform duration-200" />
+              Get Your Free Prototype
+              <ArrowRight className="w-4 h-4" />
             </a>
+
             <a
               href="#showcase"
-              className="inline-flex items-center gap-2.5 text-[15px] font-medium text-gray-400 hover:text-white px-7 py-3.5 rounded-full border border-white/10 hover:border-white/20 transition-all duration-200"
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full text-sm font-medium text-zinc-400 border border-white/[0.08] hover:border-white/[0.15] hover:text-zinc-300 transition-all"
             >
-              View examples
+              <Play className="w-3.5 h-3.5" />
+              View Examples
             </a>
           </motion.div>
 
-          {/* Trust row */}
+          {/* Stats */}
           <motion.div
-            className="mt-14 flex flex-wrap items-center justify-center gap-x-8 gap-y-3"
+            className="mt-16 flex flex-wrap items-center justify-center gap-x-12 gap-y-6"
             variants={fadeUp}
             initial="hidden"
             animate="visible"
             custom={0.5}
           >
             {[
-              { icon: Clock, text: "24-hour delivery" },
-              { icon: Shield, text: "100% free" },
-              { icon: Zap, text: "150+ shipped" },
-            ].map((item) => (
+              { value: `${count1}+`, label: "Prototypes shipped" },
+              { value: `${count2}+`, label: "Happy founders" },
+              { value: "<24h", label: "Average delivery" },
+            ].map((stat) => (
               <div
-                key={item.text}
-                className="flex items-center gap-2 text-[13px] text-gray-500"
+                key={stat.label}
+                className="flex flex-col items-center gap-1"
               >
-                <item.icon className="w-3.5 h-3.5" />
-                <span>{item.text}</span>
+                <span className="text-3xl sm:text-4xl font-semibold text-white tabular-nums">
+                  {stat.value}
+                </span>
+                <span className="text-xs text-zinc-600 font-medium tracking-wide uppercase">
+                  {stat.label}
+                </span>
               </div>
             ))}
           </motion.div>
         </div>
 
-        {/* Dashboard preview image area */}
+        {/* Dashboard Mockup */}
         <motion.div
-          className="mt-20 relative mx-auto max-w-4xl"
-          initial={{ opacity: 0, y: 60 }}
+          className="mt-20 relative max-w-5xl mx-auto"
+          initial={{ opacity: 0, y: 80 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{
-            duration: 1,
-            delay: 0.6,
-            ease: [0.22, 1, 0.36, 1],
-          }}
+          transition={{ duration: 1.4, delay: 0.8, ease }}
+          style={{ perspective: "2000px" }}
         >
-          {/* Glow */}
-          <div className="absolute -inset-px rounded-2xl bg-gradient-to-b from-white/[0.08] to-transparent" />
-          <div className="absolute inset-0 rounded-2xl bg-gradient-to-b from-violet-500/10 via-transparent to-transparent blur-2xl -z-10" />
-
-          <div className="relative rounded-2xl border border-white/[0.06] bg-[#0c0c18] overflow-hidden shadow-2xl">
-            {/* Minimal top bar */}
-            <div className="flex items-center gap-2 px-4 py-3 border-b border-white/[0.04]">
-              <div className="w-2.5 h-2.5 rounded-full bg-white/[0.08]" />
-              <div className="w-2.5 h-2.5 rounded-full bg-white/[0.08]" />
-              <div className="w-2.5 h-2.5 rounded-full bg-white/[0.08]" />
-              <div className="flex-1 mx-16">
-                <div className="h-5 rounded bg-white/[0.03] max-w-[200px] mx-auto" />
+          <motion.div
+            className="relative rounded-t-xl border border-white/[0.06] border-b-0 bg-[#0c0c14] overflow-hidden"
+            style={{
+              x: moveX,
+              y: moveY,
+              rotateX,
+              rotateY,
+              transformStyle: "preserve-3d",
+            }}
+          >
+            {/* Browser chrome */}
+            <div className="flex items-center gap-2 px-4 py-3 border-b border-white/[0.04] bg-white/[0.02]">
+              <div className="flex items-center gap-1.5">
+                <div className="w-2.5 h-2.5 rounded-full bg-zinc-700" />
+                <div className="w-2.5 h-2.5 rounded-full bg-zinc-700" />
+                <div className="w-2.5 h-2.5 rounded-full bg-zinc-700" />
+              </div>
+              <div className="flex-1 mx-12">
+                <div className="h-6 rounded-md bg-white/[0.03] border border-white/[0.04] max-w-sm mx-auto flex items-center px-3">
+                  <div className="h-1.5 rounded bg-white/[0.06] w-28" />
+                </div>
               </div>
             </div>
 
-            {/* Dashboard mock content */}
-            <div className="p-6 sm:p-8 grid grid-cols-12 gap-4 min-h-[340px]">
+            {/* Dashboard content */}
+            <div className="p-5 sm:p-6 grid grid-cols-12 gap-4 min-h-[380px] sm:min-h-[440px]">
               {/* Sidebar */}
-              <div className="col-span-3 hidden sm:flex flex-col gap-3">
-                <div className="h-8 rounded-lg bg-white/[0.04] w-full" />
-                <div className="h-6 rounded-lg bg-gradient-to-r from-blue-500/20 to-violet-500/20 border border-blue-500/10 w-full" />
-                <div className="h-6 rounded-lg bg-white/[0.03] w-full" />
-                <div className="h-6 rounded-lg bg-white/[0.03] w-full" />
-                <div className="h-6 rounded-lg bg-white/[0.03] w-3/4" />
+              <div className="col-span-3 hidden md:flex flex-col gap-2">
+                {[false, true, false, false].map((active, i) => (
+                  <div
+                    key={i}
+                    className={`h-8 rounded-md ${
+                      active
+                        ? "bg-white/[0.06] border border-white/[0.08]"
+                        : "bg-white/[0.02]"
+                    } ${i === 3 ? "w-3/4" : "w-full"}`}
+                  />
+                ))}
                 <div className="flex-1" />
-                <div className="h-6 rounded-lg bg-white/[0.03] w-full" />
+                <div className="h-8 rounded-md bg-white/[0.02]" />
               </div>
 
-              {/* Main area */}
-              <div className="col-span-12 sm:col-span-9 flex flex-col gap-4">
-                {/* Metric cards row */}
+              {/* Main */}
+              <div className="col-span-12 md:col-span-9 flex flex-col gap-4">
+                {/* Stats row */}
                 <div className="grid grid-cols-3 gap-3">
                   {[
-                    { label: "Active Users", value: "2,847", change: "+12.5%" },
-                    { label: "Revenue", value: "$48.2K", change: "+8.1%" },
-                    { label: "Conversion", value: "3.24%", change: "+2.4%" },
-                  ].map((m) => (
-                    <div
-                      key={m.label}
-                      className="rounded-xl bg-white/[0.03] border border-white/[0.04] p-3 sm:p-4"
+                    { label: "ACTIVE USERS", value: "12.8K", change: "+18.2%" },
+                    { label: "REVENUE", value: "$94.2K", change: "+24.8%" },
+                    { label: "CONVERSION", value: "4.89%", change: "+3.2%" },
+                  ].map((stat, i) => (
+                    <motion.div
+                      key={stat.label}
+                      className="rounded-lg bg-white/[0.02] border border-white/[0.04] p-3 sm:p-4"
+                      initial={{ opacity: 0, y: 15 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.5,
+                        delay: 1.2 + i * 0.1,
+                        ease,
+                      }}
                     >
-                      <div className="text-[10px] sm:text-xs text-gray-600 mb-1">
-                        {m.label}
+                      <div className="text-[10px] sm:text-[11px] text-zinc-600 tracking-wider mb-1">
+                        {stat.label}
                       </div>
-                      <div className="text-sm sm:text-lg font-semibold text-white">
-                        {m.value}
+                      <div className="text-base sm:text-xl font-semibold text-white">
+                        {stat.value}
                       </div>
-                      <div className="text-[10px] sm:text-xs text-emerald-400 mt-0.5">
-                        {m.change}
+                      <div className="text-[10px] sm:text-xs text-emerald-500 mt-0.5">
+                        {stat.change}
                       </div>
-                    </div>
+                    </motion.div>
                   ))}
                 </div>
 
-                {/* Chart area placeholder */}
-                <div className="flex-1 rounded-xl bg-white/[0.02] border border-white/[0.04] p-4 flex flex-col justify-end">
-                  <div className="flex items-end gap-1.5 h-24">
-                    {[40, 55, 35, 65, 50, 80, 60, 75, 45, 90, 70, 85].map(
-                      (h, i) => (
-                        <div
-                          key={i}
-                          className="flex-1 rounded-sm bg-gradient-to-t from-blue-500/30 to-violet-500/30"
-                          style={{ height: `${h}%` }}
-                        />
-                      )
-                    )}
+                {/* Chart */}
+                <motion.div
+                  className="flex-1 rounded-lg bg-white/[0.02] border border-white/[0.04] p-4 sm:p-5 flex flex-col justify-end min-h-[140px]"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.6, delay: 1.5, ease }}
+                >
+                  <div className="flex items-end gap-[3px] sm:gap-1.5 h-24 sm:h-32">
+                    {[
+                      40, 55, 35, 70, 50, 85, 60, 78, 45, 92, 68, 88, 52, 95,
+                    ].map((h, i) => (
+                      <motion.div
+                        key={i}
+                        className="flex-1 rounded-t-sm bg-white/[0.08]"
+                        initial={{ height: 0 }}
+                        animate={{ height: `${h}%` }}
+                        transition={{
+                          duration: 0.6,
+                          delay: 1.6 + i * 0.03,
+                          ease,
+                        }}
+                      />
+                    ))}
                   </div>
-                </div>
-
-                {/* Bottom row */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl bg-white/[0.02] border border-white/[0.04] p-3 h-16" />
-                  <div className="rounded-xl bg-white/[0.02] border border-white/[0.04] p-3 h-16" />
-                </div>
+                </motion.div>
               </div>
             </div>
-          </div>
+
+            {/* Bottom fade */}
+            <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-[#0c0c14] to-transparent pointer-events-none" />
+          </motion.div>
         </motion.div>
       </div>
+
+      {/* Section fade */}
+      <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-[#050510] to-transparent pointer-events-none z-20" />
     </section>
   );
 }
